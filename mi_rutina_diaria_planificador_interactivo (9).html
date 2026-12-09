@@ -1,0 +1,3037 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Rutina Diaria — Planificador Interactivo</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Nunito y Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    window.lucide = window.lucide || { createIcons: function() {} };
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['"Nunito"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            cream: {
+              50: '#FFFDF9',
+              100: '#FDF8F2',
+              200: '#F7EFE4',
+              300: '#EDE0CF',
+            },
+            cocoa: {
+              400: '#A68D7C',
+              500: '#856C5C',
+              600: '#695346',
+              700: '#4F3D33',
+              800: '#3B2D25',
+            }
+          },
+          boxShadow: {
+            'soft': '0 10px 30px -10px rgba(133, 108, 92, 0.12)',
+            'card': '0 4px 20px -4px rgba(133, 108, 92, 0.08)',
+            'float': '0 16px 36px -8px rgba(133, 108, 92, 0.18)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FDF8F2;
+      color: #4F3D33;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pastel-dots {
+      background-image: radial-gradient(#E5D5C3 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .dragging-card {
+      opacity: 0.55;
+      transform: scale(0.98);
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .alarm-pulse {
+      animation: pulseRing 1.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen pastel-dots selection:bg-amber-200 selection:text-cocoa-800">
+
+  <!-- CONTENEDOR DE TOASTS / ALERTAS VISUALES EN APP -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- BANNER ACTIVO DE NOTIFICACIÓN SIMPLE -->
+  <div id="alarm-banner" class="hidden fixed inset-x-0 top-0 z-50 bg-gradient-to-r from-amber-200 via-orange-200 to-rose-200 border-b border-amber-300 shadow-lg px-4 py-3 animate-fade-up">
+    <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-white/80 flex items-center justify-center text-amber-600 shadow-sm shrink-0">
+          <i data-lucide="bell-ring" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p id="alarm-banner-title" class="font-display font-extrabold text-cocoa-800 text-sm sm:text-base">¡Es hora de tu actividad!</p>
+          <p id="alarm-banner-sub" class="text-xs sm:text-sm text-cocoa-600">Detalles del bloque</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 ml-auto">
+        <button id="alarm-banner-open" class="px-3.5 py-2 rounded-xl bg-cocoa-700 text-white text-xs sm:text-sm font-semibold hover:bg-cocoa-800 transition shadow-sm">
+          Ver desglose
+        </button>
+        <button onclick="dismissAlarmBanner()" class="px-3 py-2 rounded-xl bg-white/80 text-cocoa-700 text-xs sm:text-sm font-semibold hover:bg-white transition">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE ALARMA SONORA CON BOTÓN DESLIZANTE DE IZQUIERDA A DERECHA -->
+  <div id="slide-alarm-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-cream-50 w-full max-w-md rounded-[2.25rem] border-2 border-amber-300 shadow-2xl p-6 sm:p-8 text-center animate-fade-up">
+      <div class="w-20 h-20 rounded-3xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4 shadow-soft alarm-pulse">
+        <i data-lucide="alarm-clock" class="w-10 h-10"></i>
+      </div>
+      <span class="inline-block px-3 py-1 rounded-full bg-amber-200/80 text-amber-900 text-xs font-extrabold uppercase tracking-wider mb-2">
+        Alarma de Rutina
+      </span>
+      <h2 id="slide-alarm-title" class="font-display font-extrabold text-2xl text-cocoa-800 mb-1">Actividad</h2>
+      <p id="slide-alarm-sub" class="text-sm text-cocoa-600 mb-6">Es momento de comenzar este bloque.</p>
+
+      <div id="slide-track" dir="ltr" class="relative w-full h-16 rounded-full bg-cream-200 border-2 border-cream-300 flex items-center select-none overflow-hidden shadow-inner touch-none">
+        <div id="slide-fill" class="absolute inset-y-0 left-0 bg-emerald-200/80 rounded-full pointer-events-none" style="width: 0px;"></div>
+        <span id="slide-label" class="w-full text-center text-xs sm:text-sm font-extrabold text-cocoa-600 pointer-events-none pl-12 pr-4">
+          Desliza a la derecha →
+        </span>
+        <div id="slide-thumb" style="left: 6px; transform: translateX(0px);" class="absolute top-1.5 z-10 w-12 h-12 rounded-full bg-cocoa-700 text-white flex items-center justify-center shadow-lg cursor-grab active:cursor-grabbing touch-none">
+          <i data-lucide="chevrons-right" class="w-6 h-6 pointer-events-none"></i>
+        </div>
+      </div>
+
+      <button id="slide-alarm-open-btn" class="mt-4 text-xs font-bold text-cocoa-500 hover:text-cocoa-800 underline">
+        Apagar y abrir desglose del bloque
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VISTA 1: PORTADA VISUAL PRINCIPAL                                     -->
+  <!-- ===================================================================== -->
+  <section id="view-cover" class="min-h-screen flex flex-col justify-between py-6 px-4 sm:px-8 max-w-5xl mx-auto animate-fade-up">
+    <header class="flex items-center justify-center sm:justify-start gap-3 mb-6">
+      <div class="flex items-center gap-2.5 bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full border border-cream-300 shadow-card">
+        <span id="offline-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="offline-status-text" class="text-xs sm:text-sm font-semibold text-cocoa-600">Listo sin internet · Guardado local</span>
+      </div>
+    </header>
+
+    <main class="my-auto">
+      <div class="bg-cream-50/95 backdrop-blur-md rounded-[2rem] border-2 border-cream-300 shadow-soft p-6 sm:p-10 relative overflow-hidden">
+        <div class="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-amber-100/70 blur-2xl pointer-events-none"></div>
+        <div class="absolute -bottom-20 -left-16 w-64 h-64 rounded-full bg-emerald-100/60 blur-2xl pointer-events-none"></div>
+        <div class="absolute top-1/2 right-1/4 w-40 h-40 rounded-full bg-purple-100/50 blur-2xl pointer-events-none"></div>
+
+        <div class="relative z-10 text-center max-w-2xl mx-auto">
+          <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 text-amber-800 text-xs font-extrabold tracking-wider uppercase mb-4 border border-amber-200/80">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Calendario Diario y Organización</span>
+          </div>
+
+          <h1 class="font-display font-extrabold text-3xl sm:text-5xl text-cocoa-800 tracking-tight leading-tight mb-3">
+            MI RUTINA DIARIA
+          </h1>
+
+          <p class="text-cocoa-600 text-base sm:text-lg font-medium mb-6 leading-relaxed">
+            Organizado en bloques suaves, flexibles y a tu ritmo.
+          </p>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mb-8">
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-sky-100/90 text-sky-900 border border-sky-200 text-xs sm:text-sm font-bold shadow-sm">
+              <i data-lucide="briefcase" class="w-4 h-4 text-sky-600"></i> Trabajo
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-purple-100/90 text-purple-900 border border-purple-200 text-xs sm:text-sm font-bold shadow-sm">
+              <i data-lucide="book-open" class="w-4 h-4 text-purple-600"></i> Estudio y Aprendizaje
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-amber-100/90 text-amber-900 border border-amber-200 text-xs sm:text-sm font-bold shadow-sm">
+              <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i> Limpieza y Orden
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-emerald-100/90 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-bold shadow-sm">
+              <i data-lucide="sun" class="w-4 h-4 text-emerald-600"></i> Tiempo Libre
+            </span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-8">
+            <button onclick="switchView('agenda')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 rounded-2xl bg-cocoa-700 hover:bg-cocoa-800 active:scale-[0.99] text-white font-display font-bold text-base sm:text-lg shadow-float transition cursor-pointer">
+              <i data-lucide="calendar-check-2" class="w-5 h-5 text-amber-200"></i>
+              <span>Entrar a la Agenda Interactiva</span>
+            </button>
+          </div>
+
+          <div class="bg-white/85 rounded-3xl border border-cream-300 p-4 sm:p-5 text-left shadow-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-500 flex items-center gap-1.5">
+                <i data-lucide="palette" class="w-3.5 h-3.5"></i> Significado de cada categoría y color
+              </span>
+              <span class="text-[11px] font-semibold text-cocoa-400">Ícono automático</span>
+            </div>
+            <div id="cover-color-guide" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="text-center text-xs text-cocoa-400 mt-6">
+      Vincula tu correo electrónico para sincronizar tus rutinas en varios dispositivos o compartirlas como Editor o Notificaciones.
+    </footer>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VISTA 2: AGENDA INTERACTIVA Y PLANIFICADOR                            -->
+  <!-- ===================================================================== -->
+  <section id="view-agenda" class="hidden min-h-screen pb-24">
+    <header class="sticky top-0 z-30 bg-cream-100/90 backdrop-blur-md border-b border-cream-300 px-4 py-3">
+      <div class="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5">
+          <button onclick="switchView('cover')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-cream-200 border border-cream-300 text-cocoa-700 text-xs sm:text-sm font-bold transition shadow-sm" title="Volver a la portada">
+            <i data-lucide="home" class="w-4 h-4 text-amber-600"></i>
+            <span class="hidden sm:inline">Portada</span>
+          </button>
+          <div>
+            <h1 class="font-display font-extrabold text-lg sm:text-xl text-cocoa-800 leading-none">Mi Rutina Diaria</h1>
+            <p id="header-clock" class="text-xs text-cocoa-500 font-medium mt-0.5">Cargando hora...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="header-perm-btn" onclick="toggleNotificationPermissionState()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 text-xs sm:text-sm font-bold transition shadow-sm cursor-pointer" title="Activar o desactivar notificaciones">
+            <i id="header-perm-icon" data-lucide="bell-off" class="w-4 h-4 text-amber-700"></i>
+            <span id="header-perm-text">Activar Notis</span>
+          </button>
+
+          <button onclick="openNotificationsModal()" class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-amber-50 border border-cream-300 text-cocoa-700 text-xs sm:text-sm font-bold transition shadow-sm">
+            <i data-lucide="bell" class="w-4 h-4 text-amber-600"></i>
+            <span>Avisos</span>
+            <span id="active-alerts-badge" class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-amber-200 text-amber-900">0</span>
+          </button>
+
+          <button onclick="openSyncModal()" id="header-sync-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-sky-50 border border-cream-300 text-cocoa-700 text-xs sm:text-sm font-bold transition shadow-sm" title="Vincular correo electrónico y compartir rutina">
+            <i data-lucide="mail" class="w-4 h-4 text-sky-600"></i>
+            <span class="hidden sm:inline">Correo y Sync</span>
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          </button>
+
+          <button id="btn-new-block-header" onclick="openNewBlockModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cocoa-700 hover:bg-cocoa-800 text-white text-xs sm:text-sm font-bold transition shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nuevo Bloque</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 pt-5 space-y-5">
+      <!-- BANNER DE MODO SOLO NOTIFICACIONES SI ESTA RUTINA ES COMPARTIDA COMO MONITOR -->
+      <div id="watcher-mode-banner" class="hidden bg-sky-100/95 border-2 border-sky-300 rounded-3xl p-4 shadow-card flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-white text-sky-700 flex items-center justify-center shrink-0 shadow-2xs">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <p class="font-display font-extrabold text-sm text-sky-950">Modo Solo Notificaciones y Seguimiento</p>
+            <p class="text-xs text-sky-800">Recibirás avisos automáticos cuando se completen tareas, queden pendientes o incompletas. No puedes editar esta rutina.</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-white text-sky-900 text-xs font-extrabold border border-sky-200">Solo lectura</span>
+      </div>
+
+      <!-- BARRA DE SECCIONES -->
+      <div class="bg-white/90 rounded-3xl border border-cream-300 p-3.5 shadow-card">
+        <div class="flex items-center justify-between gap-2 mb-2.5 px-1">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-500 flex items-center gap-1.5">
+            <i data-lucide="folder-heart" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>Rutinas y Secciones</span>
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openSectionModal('create')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition">
+              <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i>
+              <span>Nueva rutina</span>
+            </button>
+            <button id="btn-edit-section" onclick="openSectionModal('edit')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-cream-100 hover:bg-cream-200 text-cocoa-700 text-xs font-bold border border-cream-300 transition" title="Gestionar rutina">
+              <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Gestionar</span>
+            </button>
+          </div>
+        </div>
+        <div id="sections-bar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- SELECTOR DE DÍAS + PROGRESO -->
+      <div class="bg-white/90 rounded-3xl border border-cream-300 p-4 sm:p-5 shadow-card space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div id="day-selector" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 w-full"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-cream-200">
+          <div class="flex-1">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-cocoa-700 mb-1.5">
+              <span>Progreso de <span id="selected-day-label" class="text-amber-700">Lunes</span></span>
+              <span id="progress-text">0% (0 de 0 bloques)</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-cream-200 overflow-hidden p-0.5">
+              <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-amber-300 via-orange-300 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <button id="btn-reset-day" onclick="openResetConfirmModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-cream-100 hover:bg-rose-50 text-cocoa-700 hover:text-rose-700 border border-cream-300 hover:border-rose-200 text-xs font-bold transition shrink-0 cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reiniciar checkmarks del día</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between px-1">
+        <p id="agenda-helper-text" class="text-xs sm:text-sm font-semibold text-cocoa-500">
+          Toca cualquier actividad para abrir su <strong class="text-cocoa-700">desglose de sub-pasos</strong> y temporizador.
+        </p>
+        <button onclick="openSyncModal()" class="text-xs font-bold text-sky-700 hover:underline flex items-center gap-1 shrink-0">
+          <i data-lucide="mail-check" class="w-3.5 h-3.5"></i>
+          <span id="current-routine-code-pill">Vincular correo</span>
+        </button>
+      </div>
+
+      <div id="blocks-list" class="space-y-3"></div>
+
+      <div id="empty-blocks-state" class="hidden text-center py-12 px-4 bg-white/80 rounded-3xl border-2 border-dashed border-cream-300">
+        <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3">
+          <i data-lucide="calendar-plus" class="w-7 h-7"></i>
+        </div>
+        <h3 class="font-display font-bold text-lg text-cocoa-800 mb-1">No hay actividades en este día</h3>
+        <p class="text-sm text-cocoa-500 mb-4">Agrega uno o varios bloques de rutina para comenzar a organizar tu día.</p>
+        <button onclick="openNewBlockModal()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-cocoa-700 text-white text-sm font-bold hover:bg-cocoa-800 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Agregar bloques</span>
+        </button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: VISTA DE EJECUCIÓN Y DESGLOSE (SOLO LECTURA + CHECKMARKS)    -->
+  <!-- ===================================================================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-cocoa-800/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream-50 w-full max-w-2xl max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] border border-cream-300 shadow-2xl flex flex-col overflow-hidden animate-fade-up">
+      <div id="detail-modal-header" class="p-5 sm:p-6 border-b border-cream-300 flex items-start justify-between gap-3 bg-amber-100/70">
+        <div class="flex items-start gap-3.5">
+          <div id="detail-icon-box" class="w-12 h-12 rounded-2xl bg-white/90 flex items-center justify-center shadow-sm shrink-0 text-cocoa-700">
+            <i data-lucide="sparkles" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span id="detail-time-badge" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/80 text-cocoa-700">08:00 - 08:30</span>
+              <span id="detail-duration-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white/60 text-cocoa-600">30 min</span>
+            </div>
+            <h2 id="detail-title" class="font-display font-extrabold text-xl sm:text-2xl text-cocoa-800 leading-tight">Nombre de Actividad</h2>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="detail-edit-pencil-btn" onclick="openEditBlockModalFromDetail()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/90 hover:bg-white text-cocoa-700 text-xs font-bold transition shadow-xs" title="Entrar al modo de edición">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            <span>Editar</span>
+          </button>
+          <button onclick="closeDetailModal()" class="p-2.5 rounded-xl bg-white/85 hover:bg-white text-cocoa-700 transition shadow-xs" title="Cerrar">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <div class="bg-white rounded-2xl border border-cream-300 p-4 shadow-card space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i data-lucide="timer" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p id="timer-status-label" class="text-xs font-bold uppercase tracking-wider text-cocoa-500">Temporizador del bloque</p>
+                <div class="flex items-baseline gap-2">
+                  <p id="timer-display" class="font-display font-extrabold text-2xl text-cocoa-800 tabular-nums">25:00</p>
+                  <span id="timer-overtime-badge" class="hidden text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Tiempo extra</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="timer-toggle-btn" onclick="toggleBlockTimer()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cocoa-700 hover:bg-cocoa-800 text-white text-xs sm:text-sm font-bold transition shadow-xs">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                <span>Iniciar</span>
+              </button>
+              <button onclick="resetBlockTimer()" class="p-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-cocoa-700 transition" title="Reiniciar reloj">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="timer-substeps-breakdown" class="hidden pt-3 border-t border-cream-200 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-extrabold text-cocoa-700 flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
+                <span id="timer-active-substep-name" class="truncate">Sub-actividad en curso</span>
+              </span>
+              <span id="timer-active-substep-remaining" class="font-extrabold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 tabular-nums shrink-0">
+                10:00
+              </span>
+            </div>
+
+            <div id="timer-segmented-bar" class="w-full h-3 rounded-full bg-cream-200 overflow-hidden flex gap-0.5 p-0.5"></div>
+            <div id="timer-substeps-timeline" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display font-extrabold text-base text-cocoa-800">Desglose de Sub-actividades</h3>
+              <p class="text-xs text-cocoa-500">Vista de seguimiento del bloque</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span id="detail-time-budget-pill" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+                0 / 40 min
+              </span>
+              <span id="detail-substeps-counter" class="text-xs font-bold px-2.5 py-1 rounded-full bg-cream-200 text-cocoa-700">0/0 listos</span>
+            </div>
+          </div>
+
+          <div id="detail-substeps-list" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-300 p-4 shadow-card flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="font-display font-bold text-xs sm:text-sm text-cocoa-800">Recordatorio y Alarma</p>
+              <p id="detail-notify-summary" class="text-xs text-cocoa-500 truncate">Configurado en el bloque</p>
+            </div>
+          </div>
+          <span id="detail-notify-badge" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0">
+            Activo
+          </span>
+        </div>
+
+        <div id="detail-notes-box" class="space-y-1.5">
+          <label class="block font-display font-bold text-sm text-cocoa-800">Notas del bloque</label>
+          <div id="detail-notes-readonly" class="w-full p-3.5 rounded-2xl bg-white border border-cream-300 text-sm text-cocoa-700 whitespace-pre-wrap shadow-xs">
+            Sin notas adicionales.
+          </div>
+        </div>
+      </div>
+
+      <div class="p-4 sm:px-6 bg-white border-t border-cream-300 flex items-center justify-between gap-3">
+        <button id="detail-complete-toggle" onclick="toggleCurrentDetailBlockComplete()" class="flex-1 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-display font-bold text-sm sm:text-base transition shadow-sm">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>Marcar Actividad Completada</span>
+        </button>
+        <button onclick="closeDetailModal()" class="px-5 py-3 rounded-2xl bg-cream-200 hover:bg-cream-300 text-cocoa-800 font-bold text-sm transition">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CREAR / EDITAR BLOQUE (SOLO ACCESIBLE DESDE BOTÓN LÁPIZ)     -->
+  <!-- ===================================================================== -->
+  <div id="edit-block-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream-50 w-full max-w-lg max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] border border-cream-300 shadow-2xl flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-6 py-4 bg-white border-b border-cream-300 flex items-center justify-between">
+        <h3 id="edit-modal-heading" class="font-display font-extrabold text-lg text-cocoa-800">Nuevo Bloque de Rutina</h3>
+        <button onclick="closeEditBlockModal()" class="p-2 rounded-xl hover:bg-cream-100 text-cocoa-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="block-form" onsubmit="saveBlockForm(event)" class="p-6 overflow-y-auto space-y-4">
+        <input type="hidden" id="form-block-id" />
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Nombre de la actividad</label>
+          <input id="form-block-title" type="text" required placeholder="Ej. Estudio Inglés, Gimnasio, Lectura..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Hora de inicio</label>
+            <input id="form-block-start" type="time" required value="09:00" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Hora de fin aprox.</label>
+            <input id="form-block-end" type="time" required value="09:40" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Tiempo estimado (min)</label>
+            <div class="relative">
+              <input id="form-block-minutes" type="number" min="1" max="720" required value="40" oninput="onModalEstimatedMinutesChange()" class="w-full px-3.5 py-2.5 pr-12 rounded-xl bg-white border border-cream-300 text-sm font-bold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-cocoa-400">min</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Tipo de aviso</label>
+            <select id="form-block-notify-mode" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400">
+              <option value="notification">🔔 Solo notificación</option>
+              <option value="alarm">⏰ Alarma (deslizar)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-300 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-cocoa-600 flex items-center gap-1.5">
+              <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Aviso y Tono del Bloque</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input id="form-block-notify-enabled" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded" />
+              <span class="text-xs font-bold text-cocoa-700">Activado</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-semibold text-cocoa-500 mb-1">Anticipación</label>
+              <select id="form-block-notify-offset" class="w-full px-2.5 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs font-bold text-cocoa-700">
+                <option value="0">Al inicio</option>
+                <option value="5">5 min antes</option>
+                <option value="10">10 min antes</option>
+                <option value="15">15 min antes</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-cocoa-500 mb-1">Tono</label>
+              <div class="flex items-center gap-1">
+                <select id="form-block-notify-sound" class="w-full px-2 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs font-bold text-cocoa-700">
+                  <option value="chime">Campana</option>
+                  <option value="marimba">Marimba</option>
+                  <option value="morning">Brillante</option>
+                  <option value="droplet">Gota</option>
+                  <option value="classic">Clásico</option>
+                </select>
+                <button type="button" onclick="playSoundPreset(document.getElementById('form-block-notify-sound').value)" class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-800 shrink-0" title="Escuchar tono">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <div class="flex items-end">
+              <label class="flex items-center gap-1.5 p-2 rounded-xl bg-cream-50 border border-cream-200 w-full cursor-pointer">
+                <input id="form-block-notify-end" type="checkbox" class="w-3.5 h-3.5 accent-amber-600 rounded" />
+                <span class="text-[11px] font-bold text-cocoa-700">Avisar al fin</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1.5">Categoría / Color (Ícono automático)</label>
+          <div id="color-picker-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          <input type="hidden" id="form-block-color" value="sky" />
+        </div>
+
+        <div id="initial-substeps-section" class="bg-white rounded-2xl border border-cream-300 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-600">Sub-actividades (Reparto exacto)</label>
+            <span id="modal-budget-pill" class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">0 / 40 min</span>
+          </div>
+          <div id="modal-substeps-list" class="space-y-1.5"></div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+            <input id="modal-substep-title" type="text" placeholder="Ej. Tarea principal..." class="flex-1 min-w-[120px] px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+            <select id="modal-substep-priority" class="px-2 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs font-bold text-cocoa-700 focus:outline-none focus:border-amber-400" title="Jerarquía">
+              <option value="1">1° Principal</option>
+              <option value="2" selected>2° Secundario</option>
+              <option value="3">3° Opcional</option>
+            </select>
+            <div class="relative w-20 shrink-0">
+              <input id="modal-substep-minutes" type="number" min="1" max="600" value="15" class="w-full px-2 py-2 pr-7 rounded-xl bg-cream-50 border border-cream-200 text-xs font-bold text-cocoa-800 text-center focus:outline-none focus:border-amber-400" />
+              <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-cocoa-400">m</span>
+            </div>
+            <button type="button" onclick="addModalInitialSubstep()" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition shrink-0">
+              + Añadir
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Notas o recordatorios personales</label>
+          <textarea id="form-block-notes" rows="2" placeholder="Escribe aquí enlaces, materiales o detalles importantes..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-xs sm:text-sm text-cocoa-800 placeholder:text-cocoa-400 focus:outline-none focus:border-amber-400"></textarea>
+        </div>
+
+        <div id="multi-create-options" class="bg-amber-50/80 rounded-2xl border border-amber-200/80 p-3.5 space-y-2.5">
+          <label class="flex items-center gap-2.5 cursor-pointer">
+            <input id="form-apply-all-days" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded" />
+            <span class="text-xs sm:text-sm font-bold text-cocoa-800">Agregar automáticamente a todos los días de esta rutina</span>
+          </label>
+          <p class="text-[11px] text-cocoa-500 pl-6">
+            Mantendrá el bloque y sus sub-pasos sincronizados en toda la semana de esta sección.
+          </p>
+        </div>
+
+        <div class="pt-2 flex flex-col sm:flex-row items-center justify-end gap-2 border-t border-cream-200">
+          <button type="button" onclick="closeEditBlockModal()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cream-200 hover:bg-cream-300 text-cocoa-700 text-sm font-bold transition">
+            Cancelar
+          </button>
+          <button id="btn-save-and-add-another" type="button" onclick="saveBlockForm(event, true)" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-sm font-bold transition">
+            Guardar y agregar otro
+          </button>
+          <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-cocoa-700 hover:bg-cocoa-800 text-white text-sm font-bold transition shadow-sm">
+            Guardar Bloque
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: GESTIÓN DE SECCIONES (CREAR / RENOMBRAR / ELIMINAR)          -->
+  <!-- ===================================================================== -->
+  <div id="section-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-cream-50 w-full max-w-md rounded-[2rem] border border-cream-300 shadow-2xl overflow-hidden animate-fade-up">
+      <div class="px-6 py-4 bg-white border-b border-cream-300 flex items-center justify-between">
+        <h3 id="section-modal-title" class="font-display font-extrabold text-lg text-cocoa-800">Nueva Rutina</h3>
+        <button onclick="closeSectionModal()" class="p-2 rounded-xl hover:bg-cream-100 text-cocoa-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveSectionForm(event)" class="p-6 space-y-4">
+        <input type="hidden" id="section-form-mode" value="create" />
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Nombre de la rutina</label>
+          <input id="section-form-name" type="text" required placeholder="Ej. Rutina Entre Semana, Fin de Semana..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div id="section-template-box">
+          <label class="block text-xs font-bold uppercase tracking-wider text-cocoa-500 mb-1">Plantilla inicial</label>
+          <select id="section-form-template" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold text-cocoa-800 focus:outline-none focus:border-amber-400">
+            <option value="clone">Copiar estructura de la rutina actual</option>
+            <option value="default">Plantilla base equilibrada (Trabajo, Estudio, Descanso)</option>
+            <option value="empty">Rutina en blanco (para crear desde cero)</option>
+          </select>
+          <p class="text-[11px] text-cocoa-500 mt-2">
+            Si ya vinculaste tu correo electrónico, esta rutina se sincronizará automáticamente en tus otros dispositivos.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-cream-200">
+          <button id="btn-delete-section" type="button" onclick="deleteCurrentSection()" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition">
+            Eliminar rutina
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeSectionModal()" class="px-4 py-2.5 rounded-xl bg-cream-200 hover:bg-cream-300 text-cocoa-700 text-sm font-bold transition">
+              Cancelar
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-cocoa-700 hover:bg-cocoa-800 text-white text-sm font-bold transition">
+              Guardar
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: VINCULAR POR CORREO ELECTRÓNICO Y COMPARTIR RUTINA           -->
+  <!-- ===================================================================== -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream-50 w-full max-w-md max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] border border-cream-300 shadow-2xl flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-6 py-4 bg-white border-b border-cream-300 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+            <i data-lucide="mail" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-extrabold text-lg text-cocoa-800">Vincular por Correo</h3>
+            <p id="sync-modal-routine-name" class="text-xs font-bold text-amber-700">Rutina General</p>
+          </div>
+        </div>
+        <button onclick="closeSyncModal()" class="p-2 rounded-xl hover:bg-cream-100 text-cocoa-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="bg-white rounded-2xl border border-cream-300 p-3.5 flex items-center justify-between gap-2 shadow-xs">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-500">Sincronización</span>
+          <span id="sync-modal-badge" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">Ingresa tu correo</span>
+        </div>
+
+        <!-- BLOQUE 1: TU CORREO ELECTRÓNICO PARA VINCULAR TUS DISPOSITIVOS -->
+        <form onsubmit="saveUserEmailAndSync(event)" class="bg-white rounded-2xl border-2 border-amber-200 p-4 space-y-2.5 shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <label for="sync-user-email-input" class="text-xs font-extrabold uppercase tracking-wider text-cocoa-800 flex items-center gap-1.5">
+              <i data-lucide="smartphone" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>1. Tu correo electrónico</span>
+            </label>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Mis dispositivos</span>
+          </div>
+          <p class="text-[11px] text-cocoa-500">
+            Usa el mismo correo en tu celular, tablet o computadora para tener todas tus rutinas sincronizadas en vivo.
+          </p>
+          <div class="flex items-center gap-2">
+            <input id="sync-user-email-input" type="email" required placeholder="tu.correo@ejemplo.com" class="flex-1 px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs font-bold text-cocoa-800 focus:outline-none focus:border-amber-400" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-cocoa-700 hover:bg-cocoa-800 text-white text-xs font-bold transition shrink-0">
+              Vincular
+            </button>
+          </div>
+          <p id="sync-linked-email-caption" class="hidden text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+            <span>Conectado como: <span id="sync-linked-email-text"></span></span>
+          </p>
+        </form>
+
+        <!-- BLOQUE 2: COMPARTIR ESTA RUTINA CON OTRO CORREO ELECTRÓNICO -->
+        <form onsubmit="shareRoutineWithRecipientEmail(event)" class="bg-sky-50/90 rounded-2xl border-2 border-sky-200 p-4 space-y-2.5 shadow-xs">
+          <div class="flex items-center justify-between gap-2">
+            <label for="sync-share-email-input" class="text-xs font-extrabold uppercase tracking-wider text-sky-950 flex items-center gap-1.5">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>2. Compartir esta rutina por correo</span>
+            </label>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-200 text-sky-950">En tiempo real</span>
+          </div>
+          <p class="text-[11px] text-sky-900/80">
+            Envía acceso directo de <strong id="sync-share-target-routine">esta rutina</strong> al correo de otra persona o cuenta. Le aparecerá automáticamente como una nueva rutina.
+          </p>
+          <div class="space-y-2">
+            <input id="sync-share-email-input" type="email" required placeholder="correo.amigo@ejemplo.com" class="w-full px-3 py-2.5 rounded-xl bg-white border border-sky-200 text-xs font-bold text-sky-950 focus:outline-none focus:border-sky-400" />
+            <div class="flex items-center gap-2">
+              <select id="sync-share-role-select" class="flex-1 px-3 py-2.5 rounded-xl bg-white border border-sky-200 text-xs font-bold text-sky-950 focus:outline-none focus:border-sky-400">
+                <option value="editor">✏️ Como Editor (puede editar y marcar)</option>
+                <option value="notify">🔔 Solo Notificaciones (pendientes, completas e incompletas)</option>
+              </select>
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition shrink-0">
+                Compartir
+              </button>
+            </div>
+          </div>
+          <div id="sync-shared-recipients-list" class="space-y-1 pt-1"></div>
+        </form>
+      </div>
+
+      <div class="p-4 bg-white border-t border-cream-300 flex items-center justify-between">
+        <button type="button" onclick="forceCloudPush()" class="text-xs font-bold text-sky-700 hover:underline">
+          Sincronizar ahora
+        </button>
+        <button type="button" onclick="handleSyncModalDone()" class="px-5 py-2.5 rounded-xl bg-cocoa-700 text-white text-sm font-bold hover:bg-cocoa-800 transition">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: CENTRO DE AVISOS, SONIDOS Y REINICIO DE DÍA                  -->
+  <!-- ===================================================================== -->
+  <div id="notifications-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-cream-50 w-full max-w-lg max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] border border-cream-300 shadow-2xl flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-6 py-4 bg-white border-b border-cream-300 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+            <i data-lucide="bell-ring" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-display font-extrabold text-lg text-cocoa-800">Centro de Avisos y Sonidos</h3>
+            <p class="text-xs text-cocoa-500">Configura melodías y alertas de tus bloques</p>
+          </div>
+        </div>
+        <button onclick="closeNotificationsModal()" class="p-2 rounded-xl hover:bg-cream-100 text-cocoa-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="bg-white rounded-2xl border border-cream-300 p-4 space-y-2.5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cocoa-600">Notificaciones del sistema</span>
+            <button type="button" onclick="toggleNotificationPermissionState()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition">
+              Solicitar permiso
+            </button>
+          </div>
+          <p id="browser-notif-status" class="text-xs text-cocoa-500">Estado: Verificando...</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-300 p-4 space-y-2.5 shadow-xs">
+          <label for="center-default-sound" class="block text-xs font-extrabold uppercase tracking-wider text-cocoa-600">
+            Sonido predeterminado para alertas y alarmas
+          </label>
+          <div class="flex items-center gap-2">
+            <select id="center-default-sound" onchange="updateDefaultSoundFromCenter(this.value)" class="flex-1 px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs sm:text-sm font-bold text-cocoa-800">
+              <option value="chime">Campana Suave</option>
+              <option value="marimba">Marimba Pastel</option>
+              <option value="morning">Despertar Brillante</option>
+              <option value="droplet">Gota de Agua</option>
+              <option value="classic">Pulso Clásico</option>
+            </select>
+            <button type="button" onclick="playSoundPreset(document.getElementById('center-default-sound').value)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition shrink-0">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
+              <span>Escuchar</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-cocoa-500 px-1">
+            Avisos en <span id="center-day-label">Hoy</span>
+          </h4>
+          <div id="center-blocks-alerts-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="p-4 bg-white border-t border-cream-300 flex justify-end">
+        <button type="button" onclick="closeNotificationsModal()" class="px-5 py-2.5 rounded-xl bg-cocoa-700 text-white text-sm font-bold hover:bg-cocoa-800 transition">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: CONFIRMAR REINICIO DE CHECKMARKS DEL DÍA -->
+  <div id="reset-confirm-modal" class="hidden fixed inset-0 z-50 bg-cocoa-800/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-cream-50 w-full max-w-sm rounded-[2rem] border border-cream-300 shadow-2xl p-6 text-center space-y-4 animate-fade-up">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
+        <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="font-display font-extrabold text-lg text-cocoa-800">¿Reiniciar el progreso de hoy?</h3>
+        <p class="text-xs text-cocoa-600 mt-1">Se desmarcarán todos los bloques y sub-actividades de este día.</p>
+      </div>
+      <div class="flex items-center justify-center gap-2 pt-2">
+        <button type="button" onclick="closeResetConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-cream-200 hover:bg-cream-300 text-cocoa-800 text-xs font-bold transition">
+          Cancelar
+        </button>
+        <button type="button" onclick="confirmResetDayCheckmarks()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
+          Sí, reiniciar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SINCRONIZACIÓN POR CORREO ELECTRÓNICO EN TIEMPO REAL                  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    let cloudDb = null;
+    let cloudAuth = null;
+    let cloudUser = null;
+    let unsubscribeEmailAccount = null;
+    const activeSectionListeners = {};
+    const sectionSaveTimers = {};
+    let isApplyingRemoteSection = false;
+
+    function getAppId() {
+      return typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    }
+
+    function normalizeEmail(raw) {
+      return String(raw || '').trim().toLowerCase();
+    }
+
+    function emailToDocKey(email) {
+      return normalizeEmail(email).replace(/[^a-z0-9._-]/g, '_');
+    }
+
+    function generateInternalRoutineId() {
+      return 'rut_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+    window.generateRoutineShareCode = generateInternalRoutineId;
+
+    function updateSyncVisualStatus(connected, label) {
+      const dot = document.getElementById('sync-status-dot');
+      const badge = document.getElementById('sync-modal-badge');
+      const userEmail = normalizeEmail(window.appState && window.appState.userEmail);
+      if (dot) {
+        dot.className = (connected && userEmail)
+          ? 'w-2 h-2 rounded-full bg-emerald-500'
+          : 'w-2 h-2 rounded-full bg-amber-400';
+      }
+      if (badge) {
+        if (!userEmail) {
+          badge.textContent = 'Ingresa tu correo para sincronizar';
+          badge.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold';
+        } else {
+          badge.textContent = label || (connected ? `Sincronizado · ${userEmail}` : `Correo guardado · ${userEmail}`);
+          badge.className = connected
+            ? 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold'
+            : 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold';
+        }
+      }
+    }
+
+    function getRoutineDocRef(routineCloudId) {
+      const appId = getAppId();
+      return doc(cloudDb, 'artifacts', appId, 'public', 'data', 'rutinas_por_correo_v1', routineCloudId);
+    }
+
+    function getEmailAccountDocRef(email) {
+      const appId = getAppId();
+      return doc(cloudDb, 'artifacts', appId, 'public', 'data', 'cuentas_correo_rutinas_v1', emailToDocKey(email));
+    }
+
+    async function syncEmailDirectory(email, sectionsList) {
+      const cleanEmail = normalizeEmail(email);
+      if (!cloudDb || !cloudUser || !cleanEmail) return;
+      try {
+        const ref = getEmailAccountDocRef(cleanEmail);
+        const snap = await getDoc(ref);
+        const existingEntries = (snap.exists() && Array.isArray(snap.data().routines)) ? snap.data().routines : [];
+        const mergedMap = new Map();
+
+        existingEntries.forEach(item => {
+          if (item && item.cloudId) mergedMap.set(item.cloudId, item);
+        });
+
+        (sectionsList || []).forEach(sec => {
+          if (!sec.shareCode) sec.shareCode = generateInternalRoutineId();
+          mergedMap.set(sec.shareCode, {
+            cloudId: sec.shareCode,
+            name: sec.name,
+            accessMode: sec.accessMode || 'editor'
+          });
+        });
+
+        await setDoc(ref, {
+          email: cleanEmail,
+          routines: Array.from(mergedMap.values()),
+          updatedAt: Date.now()
+        }, { merge: true });
+      } catch (e) {}
+    }
+
+    async function pushSectionToCloud(section) {
+      const cleanEmail = normalizeEmail(window.appState && window.appState.userEmail);
+      if (!cloudDb || !cloudUser || !section || section.accessMode === 'notify' || !cleanEmail) return;
+      if (!section.shareCode) section.shareCode = generateInternalRoutineId();
+
+      try {
+        const ref = getRoutineDocRef(section.shareCode);
+        await setDoc(ref, {
+          cloudId: section.shareCode,
+          ownerEmail: section.ownerEmail || cleanEmail,
+          name: section.name,
+          sharedWith: section.sharedWith || [],
+          daysJson: JSON.stringify(section.days || {}),
+          updatedAt: Date.now(),
+          updatedBy: cleanEmail
+        }, { merge: true });
+        await syncEmailDirectory(cleanEmail, window.appState.sections);
+        updateSyncVisualStatus(true, `Sincronizado · ${cleanEmail}`);
+      } catch (err) {
+        updateSyncVisualStatus(false, 'Sin conexión a la nube');
+      }
+    }
+
+    function detectAndNotifySharedRoutineChanges(sectionName, prevDays, nextDays) {
+      const todayName = typeof window.getTodaySpanishName === 'function' ? window.getTodaySpanishName() : 'Lunes';
+      const oldBlocks = (prevDays && prevDays[todayName]) || [];
+      const newBlocks = (nextDays && nextDays[todayName]) || [];
+
+      const now = new Date();
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+
+      newBlocks.forEach(nb => {
+        const ob = oldBlocks.find(b => b.id === nb.id || (b.title === nb.title && b.startTime === nb.startTime));
+        if (!ob) {
+          if (!nb.completed && typeof window.triggerActivityAlert === 'function') {
+            window.triggerActivityAlert(
+              `📌 Tarea pendiente (${sectionName})`,
+              `${nb.title} (${nb.startTime} – ${nb.endTime})`,
+              nb.id,
+              'notification',
+              nb.notifySound || 'chime'
+            );
+          }
+          return;
+        }
+
+        if (!ob.completed && nb.completed) {
+          if (typeof window.triggerActivityAlert === 'function') {
+            window.triggerActivityAlert(
+              `✅ Tarea completada (${sectionName})`,
+              `Se completó: ${nb.title}`,
+              nb.id,
+              'notification',
+              nb.notifySound || 'chime'
+            );
+          }
+        } else if (ob.completed && !nb.completed) {
+          if (typeof window.triggerActivityAlert === 'function') {
+            window.triggerActivityAlert(
+              `⏳ Tarea marcada como pendiente (${sectionName})`,
+              `${nb.title} volvió a estado pendiente.`,
+              nb.id,
+              'notification',
+              nb.notifySound || 'chime'
+            );
+          }
+        } else if (!nb.completed && nb.endTime) {
+          const [eh, em] = nb.endTime.split(':').map(Number);
+          const endMins = eh * 60 + em;
+          if (nowMins > endMins && typeof window.triggerActivityAlert === 'function') {
+            window.triggerActivityAlert(
+              `⚠️ Tarea incompleta (${sectionName})`,
+              `${nb.title} terminó su horario (${nb.endTime}) sin completarse.`,
+              nb.id,
+              'notification',
+              nb.notifySound || 'chime'
+            );
+          }
+        }
+      });
+    }
+
+    function subscribeSectionInCloud(section) {
+      if (!cloudDb || !cloudUser || !section || !section.shareCode) return;
+      const cloudId = section.shareCode;
+      if (activeSectionListeners[cloudId]) return;
+
+      const ref = getRoutineDocRef(cloudId);
+      activeSectionListeners[cloudId] = onSnapshot(ref, (snap) => {
+        if (!snap.exists()) {
+          if (section.accessMode !== 'notify' && normalizeEmail(window.appState.userEmail)) {
+            pushSectionToCloud(section);
+          }
+          return;
+        }
+        const data = snap.data();
+        if (!data || !data.daysJson) return;
+
+        const targetSec = (window.appState.sections || []).find(s => s.shareCode === cloudId);
+        if (!targetSec) return;
+
+        const currentSerialized = JSON.stringify(targetSec.days || {});
+        if (currentSerialized === data.daysJson && targetSec.name === data.name) {
+          updateSyncVisualStatus(true);
+          return;
+        }
+
+        try {
+          const prevDays = JSON.parse(currentSerialized);
+          const nextDays = JSON.parse(data.daysJson);
+
+          if (targetSec.accessMode === 'notify') {
+            detectAndNotifySharedRoutineChanges(data.name || targetSec.name, prevDays, nextDays);
+          }
+
+          isApplyingRemoteSection = true;
+          targetSec.name = targetSec.accessMode === 'notify'
+            ? `${data.name || targetSec.name} (Notis)`
+            : (data.name || targetSec.name);
+          targetSec.days = nextDays;
+          if (Array.isArray(data.sharedWith)) targetSec.sharedWith = data.sharedWith;
+
+          if (typeof window.saveStateLocalOnly === 'function') window.saveStateLocalOnly();
+          if (window.appState.currentView === 'agenda' && typeof window.renderAgenda === 'function') {
+            window.renderAgenda();
+          }
+          updateSyncVisualStatus(true);
+        } catch (e) {
+        } finally {
+          setTimeout(() => { isApplyingRemoteSection = false; }, 120);
+        }
+      }, () => {
+        updateSyncVisualStatus(false, 'Error de conexión');
+      });
+    }
+
+    function subscribeEmailDirectory(email) {
+      const cleanEmail = normalizeEmail(email);
+      if (!cloudDb || !cloudUser || !cleanEmail) return;
+      if (unsubscribeEmailAccount) {
+        unsubscribeEmailAccount();
+        unsubscribeEmailAccount = null;
+      }
+
+      const ref = getEmailAccountDocRef(cleanEmail);
+      unsubscribeEmailAccount = onSnapshot(ref, async (snap) => {
+        if (!snap.exists()) {
+          await syncEmailDirectory(cleanEmail, window.appState.sections);
+          return;
+        }
+        const data = snap.data();
+        const remoteRoutines = Array.isArray(data && data.routines) ? data.routines : [];
+        let addedAny = false;
+
+        for (const item of remoteRoutines) {
+          if (!item || !item.cloudId) continue;
+          const alreadyHas = (window.appState.sections || []).some(s => s.shareCode === item.cloudId);
+          if (!alreadyHas) {
+            let fetchedDays = typeof window.buildEmptyDaysObject === 'function' ? window.buildEmptyDaysObject() : {};
+            let fetchedName = item.name || 'Rutina Vinculada';
+            try {
+              const rSnap = await getDoc(getRoutineDocRef(item.cloudId));
+              if (rSnap.exists() && rSnap.data().daysJson) {
+                fetchedDays = JSON.parse(rSnap.data().daysJson);
+                fetchedName = rSnap.data().name || fetchedName;
+              }
+            } catch (e) {}
+
+            const mode = item.accessMode === 'notify' ? 'notify' : 'editor';
+            const displayName = mode === 'notify' && !fetchedName.endsWith('(Notis)')
+              ? `${fetchedName} (Notis)`
+              : fetchedName;
+
+            const newSec = {
+              id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              name: displayName,
+              icon: mode === 'notify' ? 'bell-ring' : 'folder-heart',
+              shareCode: item.cloudId,
+              accessMode: mode,
+              days: fetchedDays
+            };
+            window.appState.sections.push(newSec);
+            subscribeSectionInCloud(newSec);
+            addedAny = true;
+          }
+        }
+
+        if (addedAny) {
+          if (typeof window.saveStateLocalOnly === 'function') window.saveStateLocalOnly();
+          if (window.appState.currentView === 'agenda' && typeof window.renderAgenda === 'function') {
+            window.renderAgenda();
+          }
+          if (typeof window.showToast === 'function') {
+            window.showToast('Rutinas sincronizadas', 'Se cargaron las rutinas vinculadas a tu correo.');
+          }
+        }
+      });
+    }
+
+    window.syncAllSectionsSubscriptions = function() {
+      if (!cloudDb || !cloudUser) return;
+      const cleanEmail = normalizeEmail(window.appState && window.appState.userEmail);
+      if (cleanEmail) {
+        subscribeEmailDirectory(cleanEmail);
+      }
+      (window.appState.sections || []).forEach(sec => {
+        if (!sec.shareCode) sec.shareCode = generateInternalRoutineId();
+        subscribeSectionInCloud(sec);
+      });
+    };
+
+    window.scheduleCloudSync = function() {
+      const cleanEmail = normalizeEmail(window.appState && window.appState.userEmail);
+      if (!cloudDb || !cloudUser || isApplyingRemoteSection || !cleanEmail) return;
+      const sec = (window.appState.sections || []).find(s => s.id === window.appState.selectedSectionId);
+      if (!sec || sec.accessMode === 'notify') return;
+      if (!sec.shareCode) sec.shareCode = generateInternalRoutineId();
+
+      clearTimeout(sectionSaveTimers[sec.shareCode]);
+      sectionSaveTimers[sec.shareCode] = setTimeout(() => {
+        pushSectionToCloud(sec);
+      }, 300);
+    };
+
+    window.forceCloudPush = async function() {
+      const cleanEmail = normalizeEmail(window.appState && window.appState.userEmail);
+      if (!cleanEmail) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('Ingresa tu correo', 'Escribe tu correo electrónico arriba para sincronizar.');
+        }
+        return;
+      }
+      const sec = (window.appState.sections || []).find(s => s.id === window.appState.selectedSectionId);
+      if (!sec) return;
+      if (sec.accessMode === 'notify') {
+        if (typeof window.showToast === 'function') {
+          window.showToast('Modo Solo Notificaciones', 'Esta rutina está conectada para recibir avisos en vivo.');
+        }
+        return;
+      }
+      await pushSectionToCloud(sec);
+      if (typeof window.showToast === 'function') {
+        window.showToast('Rutina sincronizada', `"${sec.name}" actualizada en ${cleanEmail}.`);
+      }
+    };
+
+    window.linkAccountByEmail = async function(rawEmail) {
+      const cleanEmail = normalizeEmail(rawEmail);
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('Correo inválido', 'Escribe un correo electrónico válido (ej. nombre@correo.com).');
+        }
+        return false;
+      }
+
+      window.appState.userEmail = cleanEmail;
+      if (typeof window.saveStateLocalOnly === 'function') window.saveStateLocalOnly();
+      updateSyncVisualStatus(!!cloudDb, `Conectado · ${cleanEmail}`);
+
+      if (cloudDb && cloudUser) {
+        for (const sec of (window.appState.sections || [])) {
+          if (sec.accessMode !== 'notify') {
+            await pushSectionToCloud(sec);
+          }
+        }
+        subscribeEmailDirectory(cleanEmail);
+        window.syncAllSectionsSubscriptions();
+      }
+
+      if (typeof window.renderSyncModalState === 'function') window.renderSyncModalState();
+      if (typeof window.renderAgenda === 'function') window.renderAgenda();
+      if (typeof window.showToast === 'function') {
+        window.showToast('Correo vinculado', `Tus rutinas ahora están vinculadas a ${cleanEmail}.`);
+      }
+      return true;
+    };
+
+    window.shareCurrentRoutineWithEmail = async function(recipientRawEmail, role) {
+      const recipientEmail = normalizeEmail(recipientRawEmail);
+      if (!recipientEmail || !recipientEmail.includes('@')) {
+        if (typeof window.showToast === 'function') {
+          window.showToast('Correo inválido', 'Escribe el correo electrónico de la persona o dispositivo destino.');
+        }
+        return false;
+      }
+
+      const sec = (window.appState.sections || []).find(s => s.id === window.appState.selectedSectionId);
+      if (!sec) return false;
+      if (!sec.shareCode) sec.shareCode = generateInternalRoutineId();
+
+      const accessMode = role === 'notify' ? 'notify' : 'editor';
+      if (!Array.isArray(sec.sharedWith)) sec.sharedWith = [];
+      const existingIdx = sec.sharedWith.findIndex(x => x.email === recipientEmail);
+      if (existingIdx >= 0) {
+        sec.sharedWith[existingIdx].role = accessMode;
+      } else {
+        sec.sharedWith.push({ email: recipientEmail, role: accessMode });
+      }
+      if (typeof window.saveStateLocalOnly === 'function') window.saveStateLocalOnly();
+
+      // Si el usuario comparte consigo mismo para probar o duplicar modo en este dispositivo
+      if (recipientEmail === normalizeEmail(window.appState.userEmail) && accessMode === 'notify') {
+        const watcherCopy = {
+          id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: `${sec.name} (Notis)`,
+          icon: 'bell-ring',
+          shareCode: sec.shareCode,
+          accessMode: 'notify',
+          days: JSON.parse(JSON.stringify(sec.days || {}))
+        };
+        window.appState.sections.push(watcherCopy);
+        window.appState.selectedSectionId = watcherCopy.id;
+        if (typeof window.saveStateLocalOnly === 'function') window.saveStateLocalOnly();
+        subscribeSectionInCloud(watcherCopy);
+        if (typeof window.closeSyncModal === 'function') window.closeSyncModal();
+        if (typeof window.switchView === 'function') window.switchView('agenda');
+        if (typeof window.showToast === 'function') {
+          window.showToast('Rutina de notificaciones agregada', `Se agregó "${watcherCopy.name}" y ya estás dentro.`);
+        }
+        return true;
+      }
+
+      if (cloudDb && cloudUser) {
+        try {
+          await setDoc(getRoutineDocRef(sec.shareCode), {
+            cloudId: sec.shareCode,
+            ownerEmail: normalizeEmail(window.appState.userEmail) || 'propietario',
+            name: sec.name,
+            sharedWith: sec.sharedWith,
+            daysJson: JSON.stringify(sec.days || {}),
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          const targetRef = getEmailAccountDocRef(recipientEmail);
+          const targetSnap = await getDoc(targetRef);
+          const targetList = (targetSnap.exists() && Array.isArray(targetSnap.data().routines))
+            ? targetSnap.data().routines
+            : [];
+          const filtered = targetList.filter(r => r && r.cloudId !== sec.shareCode);
+          filtered.push({
+            cloudId: sec.shareCode,
+            name: sec.name,
+            accessMode
+          });
+
+          await setDoc(targetRef, {
+            email: recipientEmail,
+            routines: filtered,
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          subscribeSectionInCloud(sec);
+        } catch (err) {}
+      }
+
+      if (typeof window.renderSyncModalState === 'function') window.renderSyncModalState();
+      if (typeof window.showToast === 'function') {
+        window.showToast(
+          'Rutina compartida por correo',
+          `Al entrar con ${recipientEmail}, "${sec.name}" aparecerá automáticamente (${accessMode === 'notify' ? 'Solo Notificaciones' : 'Editor'}).`
+        );
+      }
+      return true;
+    };
+
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          updateSyncVisualStatus(false);
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        cloudAuth = getAuth(app);
+        cloudDb = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(cloudAuth, __initial_auth_token);
+        } else {
+          await signInAnonymously(cloudAuth);
+        }
+        cloudUser = cloudAuth.currentUser;
+        updateSyncVisualStatus(true);
+
+        if (typeof window.syncAllSectionsSubscriptions === 'function') {
+          window.syncAllSectionsSubscriptions();
+        }
+      } catch (err) {
+        updateSyncVisualStatus(false);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setTimeout(initCloudSync, 250);
+    });
+  </script>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA PRINCIPAL DE LA APLICACIÓN                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'mi_rutina_diaria_state_v5';
+    const DAYS_OF_WEEK = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+
+    const PASTEL_COLORS = {
+      sky: {
+        name: 'Trabajo y Enfoque',
+        desc: 'Proyectos, oficina o tareas laborales',
+        icon: 'briefcase',
+        bg: 'bg-sky-100/90',
+        border: 'border-sky-200',
+        text: 'text-sky-950',
+        badge: 'bg-sky-200/80 text-sky-900',
+        iconColor: 'text-sky-700',
+        bar: 'bg-sky-400'
+      },
+      purple: {
+        name: 'Estudio y Aprendizaje',
+        desc: 'Lectura, cursos, idiomas o práctica',
+        icon: 'book-open',
+        bg: 'bg-purple-100/90',
+        border: 'border-purple-200',
+        text: 'text-purple-950',
+        badge: 'bg-purple-200/80 text-purple-900',
+        iconColor: 'text-purple-700',
+        bar: 'bg-purple-400'
+      },
+      amber: {
+        name: 'Limpieza y Orden',
+        desc: 'Hogar, organización y pendientes',
+        icon: 'sparkles',
+        bg: 'bg-amber-100/90',
+        border: 'border-amber-200',
+        text: 'text-amber-950',
+        badge: 'bg-amber-200/80 text-amber-900',
+        iconColor: 'text-amber-700',
+        bar: 'bg-amber-400'
+      },
+      emerald: {
+        name: 'Tiempo Libre',
+        desc: 'Hobbies, recreación y desconexión',
+        icon: 'sun',
+        bg: 'bg-emerald-100/90',
+        border: 'border-emerald-200',
+        text: 'text-emerald-950',
+        badge: 'bg-emerald-200/80 text-emerald-900',
+        iconColor: 'text-emerald-700',
+        bar: 'bg-emerald-400'
+      },
+      orange: {
+        name: 'Comidas y Nutrición',
+        desc: 'Desayuno, comida, cena o hidratación',
+        icon: 'utensils',
+        bg: 'bg-orange-100/90',
+        border: 'border-orange-200',
+        text: 'text-orange-950',
+        badge: 'bg-orange-200/80 text-orange-900',
+        iconColor: 'text-orange-700',
+        bar: 'bg-orange-400'
+      },
+      cyan: {
+        name: 'Higiene y Ducha',
+        desc: 'Cuidado personal y rutina de baño',
+        icon: 'droplets',
+        bg: 'bg-cyan-100/90',
+        border: 'border-cyan-200',
+        text: 'text-cyan-950',
+        badge: 'bg-cyan-200/80 text-cyan-900',
+        iconColor: 'text-cyan-700',
+        bar: 'bg-cyan-400'
+      },
+      rose: {
+        name: 'Salud y Ejercicio',
+        desc: 'Entrenamiento, estiramientos o bienestar',
+        icon: 'heart-pulse',
+        bg: 'bg-rose-100/90',
+        border: 'border-rose-200',
+        text: 'text-rose-950',
+        badge: 'bg-rose-200/80 text-rose-900',
+        iconColor: 'text-rose-700',
+        bar: 'bg-rose-400'
+      },
+      stone: {
+        name: 'Descanso y Sueño',
+        desc: 'Pausas activas, siesta o dormir',
+        icon: 'moon',
+        bg: 'bg-stone-200/80',
+        border: 'border-stone-300',
+        text: 'text-stone-900',
+        badge: 'bg-stone-300/80 text-stone-800',
+        iconColor: 'text-stone-700',
+        bar: 'bg-stone-400'
+      }
+    };
+
+    const PRIORITY_LABELS = {
+      1: { label: '1° Principal', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+      2: { label: '2° Secundario', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+      3: { label: '3° Opcional', badge: 'bg-stone-100 text-stone-700 border-stone-200' }
+    };
+
+    function getTodaySpanishName() {
+      const idx = new Date().getDay();
+      const map = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+      return map[idx] || 'Lunes';
+    }
+    window.getTodaySpanishName = getTodaySpanishName;
+
+    function createDefaultBlocksForDay() {
+      return [
+        {
+          id: 'blk-' + Math.random().toString(36).slice(2, 9),
+          title: 'Desayuno y Arreglo Personal',
+          startTime: '08:00',
+          endTime: '08:45',
+          estimatedMinutes: 45,
+          color: 'orange',
+          completed: false,
+          notifyEnabled: true,
+          notifyMode: 'notification',
+          notifyOffset: 0,
+          notifyEnd: false,
+          notifySound: 'chime',
+          notes: 'Tomar un vaso de agua natural al despertar.',
+          substeps: [
+            { id: 'sub-1', title: 'Ducha rápida y cuidado personal', minutes: 20, priority: 1, done: false },
+            { id: 'sub-2', title: 'Preparar y disfrutar desayuno', minutes: 25, priority: 1, done: false }
+          ]
+        },
+        {
+          id: 'blk-' + Math.random().toString(36).slice(2, 9),
+          title: 'Bloque de Trabajo Principal',
+          startTime: '09:00',
+          endTime: '11:00',
+          estimatedMinutes: 120,
+          color: 'sky',
+          completed: false,
+          notifyEnabled: true,
+          notifyMode: 'alarm',
+          notifyOffset: 5,
+          notifyEnd: true,
+          notifySound: 'morning',
+          notes: 'Silenciar notificaciones no urgentes durante este bloque.',
+          substeps: [
+            { id: 'sub-3', title: 'Revisar prioridades y mensajes clave', minutes: 20, priority: 1, done: false },
+            { id: 'sub-4', title: 'Avance profundo en tarea principal', minutes: 80, priority: 1, done: false },
+            { id: 'sub-5', title: 'Documentar avances y pendientes', minutes: 20, priority: 2, done: false }
+          ]
+        },
+        {
+          id: 'blk-' + Math.random().toString(36).slice(2, 9),
+          title: 'Estudio y Aprendizaje',
+          startTime: '16:00',
+          endTime: '16:45',
+          estimatedMinutes: 45,
+          color: 'purple',
+          completed: false,
+          notifyEnabled: true,
+          notifyMode: 'notification',
+          notifyOffset: 0,
+          notifyEnd: false,
+          notifySound: 'marimba',
+          notes: '',
+          substeps: [
+            { id: 'sub-6', title: 'Lectura o lección teórica', minutes: 25, priority: 1, done: false },
+            { id: 'sub-7', title: 'Ejercicios prácticos y resumen', minutes: 20, priority: 2, done: false }
+          ]
+        },
+        {
+          id: 'blk-' + Math.random().toString(36).slice(2, 9),
+          title: 'Orden Rápido y Tiempo Libre',
+          startTime: '19:00',
+          endTime: '20:00',
+          estimatedMinutes: 60,
+          color: 'emerald',
+          completed: false,
+          notifyEnabled: false,
+          notifyMode: 'notification',
+          notifyOffset: 0,
+          notifyEnd: false,
+          notifySound: 'droplet',
+          notes: 'Desconectar pantallas 30 minutos antes de dormir.',
+          substeps: [
+            { id: 'sub-8', title: 'Recoger escritorio y preparar ropa de mañana', minutes: 15, priority: 2, done: false },
+            { id: 'sub-9', title: 'Descanso libre o lectura ligera', minutes: 45, priority: 3, done: false }
+          ]
+        }
+      ];
+    }
+
+    function buildDefaultDaysObject() {
+      const days = {};
+      DAYS_OF_WEEK.forEach(d => {
+        days[d] = createDefaultBlocksForDay();
+      });
+      return days;
+    }
+
+    function buildEmptyDaysObject() {
+      const days = {};
+      DAYS_OF_WEEK.forEach(d => {
+        days[d] = [];
+      });
+      return days;
+    }
+    window.buildEmptyDaysObject = buildEmptyDaysObject;
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+            parsed.sections.forEach(s => {
+              if (!s.shareCode && typeof window.generateRoutineShareCode === 'function') {
+                s.shareCode = window.generateRoutineShareCode();
+              }
+              if (!s.accessMode) s.accessMode = 'editor';
+            });
+            return parsed;
+          }
+        }
+      } catch (e) {}
+
+      const initialCode = typeof window.generateRoutineShareCode === 'function'
+        ? window.generateRoutineShareCode()
+        : 'RUT1-2026';
+
+      return {
+        currentView: 'cover',
+        selectedDay: getTodaySpanishName(),
+        selectedSectionId: 'sec-default',
+        userEmail: '',
+        defaultSound: 'chime',
+        notificationsEnabled: true,
+        sections: [
+          {
+            id: 'sec-default',
+            name: 'Rutina General',
+            icon: 'folder-heart',
+            shareCode: initialCode,
+            accessMode: 'editor',
+            sharedWith: [],
+            days: buildDefaultDaysObject()
+          }
+        ]
+      };
+    }
+
+    window.appState = loadInitialState();
+
+    function saveStateLocalOnly() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(window.appState));
+      } catch (e) {}
+    }
+    window.saveStateLocalOnly = saveStateLocalOnly;
+
+    function saveState() {
+      saveStateLocalOnly();
+      if (typeof window.scheduleCloudSync === 'function') {
+        window.scheduleCloudSync();
+      }
+    }
+
+    function getCurrentSection() {
+      return window.appState.sections.find(s => s.id === window.appState.selectedSectionId) || window.appState.sections[0];
+    }
+
+    function isCurrentSectionReadOnly() {
+      const sec = getCurrentSection();
+      return sec && sec.accessMode === 'notify';
+    }
+
+    function getBlocksForCurrentDay() {
+      const sec = getCurrentSection();
+      if (!sec.days[window.appState.selectedDay]) {
+        sec.days[window.appState.selectedDay] = [];
+      }
+      return sec.days[window.appState.selectedDay];
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN ENTRE PORTADA Y AGENDA
+    // =========================================================================
+    function switchView(viewName) {
+      window.appState.currentView = viewName;
+      saveStateLocalOnly();
+      const coverEl = document.getElementById('view-cover');
+      const agendaEl = document.getElementById('view-agenda');
+      if (viewName === 'agenda') {
+        coverEl.classList.add('hidden');
+        agendaEl.classList.remove('hidden');
+        renderAgenda();
+      } else {
+        agendaEl.classList.add('hidden');
+        coverEl.classList.remove('hidden');
+        renderCoverColorGuide();
+      }
+      refreshIcons();
+    }
+    window.switchView = switchView;
+
+    function renderCoverColorGuide() {
+      const container = document.getElementById('cover-color-guide');
+      if (!container) return;
+      container.innerHTML = Object.entries(PASTEL_COLORS).map(([, cfg]) => `
+        <div class="flex items-center gap-2.5 p-2.5 rounded-2xl ${cfg.bg} border ${cfg.border}">
+          <div class="w-8 h-8 rounded-xl bg-white/85 flex items-center justify-center shrink-0 ${cfg.iconColor}">
+            <i data-lucide="${cfg.icon}" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-extrabold ${cfg.text} truncate">${cfg.name}</p>
+            <p class="text-[11px] text-cocoa-600 truncate">${cfg.desc}</p>
+          </div>
+        </div>
+      `).join('');
+      refreshIcons();
+    }
+
+    // =========================================================================
+    // AUDIO WEB API (5 TONOS INTEGRADOS OFFLINE)
+    // =========================================================================
+    let audioCtx = null;
+    let alarmLoopInterval = null;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playSoundPreset(preset) {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const type = preset || window.appState.defaultSound || 'chime';
+
+        const notesMap = {
+          chime: [523.25, 659.25, 783.99, 1046.5],
+          marimba: [440, 554.37, 659.25, 880],
+          morning: [587.33, 739.99, 880, 1174.66],
+          droplet: [880, 1174.66],
+          classic: [800, 800, 800]
+        };
+        const freqs = notesMap[type] || notesMap.chime;
+
+        freqs.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === 'classic' ? 'square' : (type === 'marimba' ? 'triangle' : 'sine');
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.16, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.38);
+        });
+      } catch (e) {}
+    }
+    window.playSoundPreset = playSoundPreset;
+
+    function startAlarmLoop(preset) {
+      stopAlarmLoop();
+      playSoundPreset(preset);
+      alarmLoopInterval = setInterval(() => playSoundPreset(preset), 2200);
+    }
+
+    function stopAlarmLoop() {
+      if (alarmLoopInterval) {
+        clearInterval(alarmLoopInterval);
+        alarmLoopInterval = null;
+      }
+    }
+
+    // =========================================================================
+    // NOTIFICACIONES, TOASTS Y ALARMA DESLIZANTE (IZQUIERDA A DERECHA)
+    // =========================================================================
+    let activeBannerBlockId = null;
+    let activeSlideAlarmBlockId = null;
+
+    function showToast(title, message) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-white/95 backdrop-blur-md border border-cream-300 rounded-2xl p-3.5 shadow-float flex items-start gap-3 animate-fade-up';
+      el.innerHTML = `
+        <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="font-display font-extrabold text-xs sm:text-sm text-cocoa-800">${title}</p>
+          <p class="text-xs text-cocoa-600 mt-0.5 leading-snug">${message}</p>
+        </div>
+      `;
+      container.appendChild(el);
+      refreshIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => el.remove(), 320);
+      }, 4500);
+    }
+    window.showToast = showToast;
+
+    function sendSystemNotification(title, body, tag) {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body, tag: tag || 'rutina-noti', silent: true });
+        } catch (e) {}
+      }
+    }
+
+    function triggerActivityAlert(title, subtitle, blockId, mode = 'notification', soundPreset = 'chime') {
+      sendSystemNotification(title, subtitle, 'alert-' + (blockId || Date.now()));
+      if (mode === 'alarm') {
+        openSlideAlarmModal(title, subtitle, blockId, soundPreset);
+      } else {
+        playSoundPreset(soundPreset);
+        activeBannerBlockId = blockId;
+        const banner = document.getElementById('alarm-banner');
+        document.getElementById('alarm-banner-title').textContent = title;
+        document.getElementById('alarm-banner-sub').textContent = subtitle;
+        const openBtn = document.getElementById('alarm-banner-open');
+        openBtn.onclick = () => {
+          dismissAlarmBanner();
+          if (blockId) openBlockDetailModal(blockId);
+        };
+        banner.classList.remove('hidden');
+        showToast(title, subtitle);
+      }
+    }
+    window.triggerActivityAlert = triggerActivityAlert;
+
+    function dismissAlarmBanner() {
+      document.getElementById('alarm-banner').classList.add('hidden');
+    }
+    window.dismissAlarmBanner = dismissAlarmBanner;
+
+    function openSlideAlarmModal(title, subtitle, blockId, soundPreset) {
+      activeSlideAlarmBlockId = blockId;
+      document.getElementById('slide-alarm-title').textContent = title;
+      document.getElementById('slide-alarm-sub').textContent = subtitle;
+      const modal = document.getElementById('slide-alarm-modal');
+      modal.classList.remove('hidden');
+
+      const thumb = document.getElementById('slide-thumb');
+      const fill = document.getElementById('slide-fill');
+      thumb.style.transform = 'translateX(0px)';
+      fill.style.width = '0px';
+
+      document.getElementById('slide-alarm-open-btn').onclick = () => {
+        closeSlideAlarmModal();
+        if (blockId) openBlockDetailModal(blockId);
+      };
+
+      startAlarmLoop(soundPreset);
+      refreshIcons();
+    }
+
+    function closeSlideAlarmModal() {
+      stopAlarmLoop();
+      document.getElementById('slide-alarm-modal').classList.add('hidden');
+      showToast('Alarma apagada', '¡Mucho éxito con tu actividad!');
+    }
+
+    function setupSlideToDismiss() {
+      const track = document.getElementById('slide-track');
+      const thumb = document.getElementById('slide-thumb');
+      const fill = document.getElementById('slide-fill');
+      if (!track || !thumb) return;
+
+      let isDragging = false;
+      let startX = 0;
+
+      const getMaxOffset = () => Math.max(40, track.clientWidth - thumb.offsetWidth - 12);
+
+      const onStart = (clientX) => {
+        isDragging = true;
+        startX = clientX;
+      };
+
+      const onMove = (clientX) => {
+        if (!isDragging) return;
+        const maxOffset = getMaxOffset();
+        const delta = Math.max(0, Math.min(maxOffset, clientX - startX));
+        thumb.style.transform = `translateX(${delta}px)`;
+        fill.style.width = `${delta + thumb.offsetWidth / 2}px`;
+
+        if (delta >= maxOffset * 0.85) {
+          isDragging = false;
+          closeSlideAlarmModal();
+        }
+      };
+
+      const onEnd = () => {
+        if (!isDragging) return;
+        isDragging = false;
+        thumb.style.transform = 'translateX(0px)';
+        fill.style.width = '0px';
+      };
+
+      thumb.addEventListener('mousedown', (e) => { e.preventDefault(); onStart(e.clientX); });
+      window.addEventListener('mousemove', (e) => onMove(e.clientX));
+      window.addEventListener('mouseup', onEnd);
+
+      thumb.addEventListener('touchstart', (e) => {
+        if (e.touches[0]) onStart(e.touches[0].clientX);
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (isDragging && e.touches[0]) onMove(e.touches[0].clientX);
+      }, { passive: true });
+      window.addEventListener('touchend', onEnd);
+    }
+
+    function updateNotificationPermissionUI() {
+      const btnText = document.getElementById('header-perm-text');
+      const btnIcon = document.getElementById('header-perm-icon');
+      const statusEl = document.getElementById('browser-notif-status');
+      const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+
+      if (perm === 'granted') {
+        if (btnText) btnText.textContent = 'Notis Activas';
+        if (btnIcon) btnIcon.setAttribute('data-lucide', 'bell-ring');
+        if (statusEl) statusEl.textContent = 'Estado: Permiso concedido en el navegador ✓';
+      } else {
+        if (btnText) btnText.textContent = 'Activar Notis';
+        if (btnIcon) btnIcon.setAttribute('data-lucide', 'bell-off');
+        if (statusEl) statusEl.textContent = 'Estado: Pendiente de activar (avisos en pantalla activos)';
+      }
+      refreshIcons();
+    }
+
+    async function toggleNotificationPermissionState() {
+      ensureAudioContext();
+      if (!('Notification' in window)) {
+        showToast('Avisos activos en app', 'Tu navegador usará alertas visuales y sonoras en pantalla.');
+        return;
+      }
+      if (Notification.permission === 'granted') {
+        playSoundPreset(window.appState.defaultSound);
+        showToast('Notificaciones activas', 'Recibirás avisos de inicio, fin y tareas incompletas.');
+      } else {
+        const res = await Notification.requestPermission();
+        updateNotificationPermissionUI();
+        if (res === 'granted') {
+          playSoundPreset(window.appState.defaultSound);
+          showToast('¡Notificaciones activadas!', 'Ya puedes recibir alertas incluso con la app minimizada.');
+        } else {
+          showToast('Avisos en pantalla activos', 'Se mostrarán alertas sonoras y visuales dentro de la agenda.');
+        }
+      }
+    }
+    window.toggleNotificationPermissionState = toggleNotificationPermissionState;
+
+    // =========================================================================
+    // RENDERIZADO DE AGENDA, SECCIONES, DÍAS Y TARJETAS
+    // =========================================================================
+    function updateNotificationsBadge() {
+      const badge = document.getElementById('active-alerts-badge');
+      if (!badge) return;
+      const blocks = getBlocksForCurrentDay();
+      const activeCount = blocks.filter(b => b.notifyEnabled).length;
+      badge.textContent = String(activeCount);
+    }
+    window.updateNotificationsBadge = updateNotificationsBadge;
+
+    function openNotificationsModal() {
+      const soundSelect = document.getElementById('center-default-sound');
+      if (soundSelect) soundSelect.value = window.appState.defaultSound || 'chime';
+      const dayLabel = document.getElementById('center-day-label');
+      if (dayLabel) dayLabel.textContent = window.appState.selectedDay;
+
+      const list = document.getElementById('center-blocks-alerts-list');
+      const blocks = getBlocksForCurrentDay();
+      const readOnly = isCurrentSectionReadOnly();
+
+      if (list) {
+        if (!blocks.length) {
+          list.innerHTML = `<p class="text-xs text-cocoa-500 bg-white p-3.5 rounded-2xl border border-cream-300">No hay bloques programados en este día.</p>`;
+        } else {
+          list.innerHTML = blocks.map(blk => `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-cream-300 shadow-2xs">
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-bold text-cocoa-800 truncate">${blk.title}</p>
+                <p class="text-[11px] text-cocoa-500">${blk.startTime} – ${blk.endTime} · ${blk.notifyMode === 'alarm' ? 'Alarma' : 'Notificación'}</p>
+              </div>
+              <button type="button" ${readOnly ? 'disabled' : ''} onclick="toggleBlockNotificationFromCenter('${blk.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition shrink-0 ${
+                blk.notifyEnabled
+                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                  : 'bg-cream-200 text-cocoa-600 hover:bg-cream-300'
+              } ${readOnly ? 'opacity-60 cursor-not-allowed' : ''}">
+                ${blk.notifyEnabled ? 'Activo' : 'Apagado'}
+              </button>
+            </div>
+          `).join('');
+        }
+      }
+
+      updateNotificationPermissionUI();
+      document.getElementById('notifications-modal').classList.remove('hidden');
+      refreshIcons();
+    }
+    window.openNotificationsModal = openNotificationsModal;
+
+    function closeNotificationsModal() {
+      document.getElementById('notifications-modal').classList.add('hidden');
+    }
+    window.closeNotificationsModal = closeNotificationsModal;
+
+    function toggleBlockNotificationFromCenter(blockId) {
+      if (isCurrentSectionReadOnly()) return;
+      const blk = getBlocksForCurrentDay().find(b => b.id === blockId);
+      if (!blk) return;
+      blk.notifyEnabled = !blk.notifyEnabled;
+      saveState();
+      renderAgenda();
+      openNotificationsModal();
+    }
+    window.toggleBlockNotificationFromCenter = toggleBlockNotificationFromCenter;
+
+    function updateDefaultSoundFromCenter(preset) {
+      window.appState.defaultSound = preset || 'chime';
+      saveStateLocalOnly();
+      playSoundPreset(window.appState.defaultSound);
+    }
+    window.updateDefaultSoundFromCenter = updateDefaultSoundFromCenter;
+
+    function openResetConfirmModal() {
+      if (isCurrentSectionReadOnly()) return;
+      document.getElementById('reset-confirm-modal').classList.remove('hidden');
+      refreshIcons();
+    }
+    window.openResetConfirmModal = openResetConfirmModal;
+
+    function closeResetConfirmModal() {
+      document.getElementById('reset-confirm-modal').classList.add('hidden');
+    }
+    window.closeResetConfirmModal = closeResetConfirmModal;
+
+    function confirmResetDayCheckmarks() {
+      if (isCurrentSectionReadOnly()) return;
+      const blocks = getBlocksForCurrentDay();
+      blocks.forEach(blk => {
+        blk.completed = false;
+        (blk.substeps || []).forEach(sub => { sub.done = false; });
+      });
+      saveState();
+      renderAgenda();
+      closeResetConfirmModal();
+      showToast('Día reiniciado', 'Todos los checkmarks del día se desmarcaron.');
+    }
+    window.confirmResetDayCheckmarks = confirmResetDayCheckmarks;
+
+    function renderAgenda() {
+      const sec = getCurrentSection();
+      const readOnly = isCurrentSectionReadOnly();
+
+      const watcherBanner = document.getElementById('watcher-mode-banner');
+      const newBlockBtn = document.getElementById('btn-new-block-header');
+      const resetBtn = document.getElementById('btn-reset-day');
+      const codePill = document.getElementById('current-routine-code-pill');
+
+      if (watcherBanner) watcherBanner.classList.toggle('hidden', !readOnly);
+      if (newBlockBtn) newBlockBtn.classList.toggle('hidden', readOnly);
+      if (resetBtn) resetBtn.classList.toggle('hidden', readOnly);
+      if (codePill && sec) {
+        codePill.textContent = window.appState.userEmail
+          ? window.appState.userEmail
+          : 'Vincular correo';
+      }
+
+      renderSectionsBar();
+      renderDaySelector();
+      renderBlocksList();
+      updateNotificationsBadge();
+      updateNotificationPermissionUI();
+      refreshIcons();
+    }
+    window.renderAgenda = renderAgenda;
+
+    function renderSectionsBar() {
+      const bar = document.getElementById('sections-bar');
+      if (!bar) return;
+      bar.innerHTML = window.appState.sections.map(sec => {
+        const active = sec.id === window.appState.selectedSectionId;
+        const isWatcher = sec.accessMode === 'notify';
+        const iconName = isWatcher ? 'bell-ring' : 'folder-heart';
+        return `
+          <button onclick="selectSection('${sec.id}')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer ${
+            active
+              ? 'bg-cocoa-700 text-white shadow-sm'
+              : 'bg-cream-100 hover:bg-cream-200 text-cocoa-700 border border-cream-300'
+          }">
+            <i data-lucide="${iconName}" class="w-3.5 h-3.5 ${active ? 'text-amber-200' : (isWatcher ? 'text-sky-600' : 'text-amber-600')}"></i>
+            <span>${sec.name}</span>
+            ${isWatcher ? '<span class="px-1.5 py-0.2 rounded-full bg-sky-200 text-sky-950 text-[10px] font-extrabold">Notis</span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectSection(sectionId) {
+      window.appState.selectedSectionId = sectionId;
+      saveStateLocalOnly();
+      renderAgenda();
+    }
+    window.selectSection = selectSection;
+
+    function renderDaySelector() {
+      const container = document.getElementById('day-selector');
+      if (!container) return;
+      const today = getTodaySpanishName();
+      container.innerHTML = DAYS_OF_WEEK.map(day => {
+        const selected = day === window.appState.selectedDay;
+        const isToday = day === today;
+        return `
+          <button onclick="selectDay('${day}')" class="flex-1 min-w-[82px] py-2.5 px-3 rounded-2xl text-xs sm:text-sm font-extrabold transition text-center cursor-pointer ${
+            selected
+              ? 'bg-amber-400 text-cocoa-800 shadow-sm'
+              : 'bg-cream-100 hover:bg-cream-200 text-cocoa-600'
+          }">
+            <span>${day.slice(0, 3)}</span>
+            ${isToday ? '<span class="block text-[10px] font-bold opacity-80">Hoy</span>' : '<span class="block text-[10px] opacity-0">.</span>'}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectDay(day) {
+      window.appState.selectedDay = day;
+      saveStateLocalOnly();
+      renderAgenda();
+    }
+    window.selectDay = selectDay;
+
+    function renderBlocksList() {
+      const list = document.getElementById('blocks-list');
+      const emptyState = document.getElementById('empty-blocks-state');
+      const blocks = getBlocksForCurrentDay();
+      const readOnly = isCurrentSectionReadOnly();
+
+      document.getElementById('selected-day-label').textContent = window.appState.selectedDay;
+      const completedCount = blocks.filter(b => b.completed).length;
+      const pct = blocks.length ? Math.round((completedCount / blocks.length) * 100) : 0;
+      document.getElementById('progress-text').textContent = `${pct}% (${completedCount} de ${blocks.length} bloques)`;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+
+      if (!blocks.length) {
+        list.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      list.innerHTML = blocks.map(blk => {
+        const cfg = PASTEL_COLORS[blk.color] || PASTEL_COLORS.sky;
+        const substeps = blk.substeps || [];
+        const doneSubs = substeps.filter(s => s.done).length;
+        const totalSubMins = substeps.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
+
+        return `
+          <div onclick="openBlockDetailModal('${blk.id}')" class="group rounded-3xl border-2 ${cfg.border} ${cfg.bg} p-4 sm:p-5 shadow-card hover:shadow-soft transition cursor-pointer ${blk.completed ? 'opacity-75' : ''}">
+            <div class="flex items-start gap-3.5">
+              <button type="button" onclick="event.stopPropagation(); toggleBlockComplete('${blk.id}')" ${readOnly ? 'disabled' : ''} class="mt-0.5 w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition ${
+                blk.completed
+                  ? 'bg-emerald-500 border-emerald-500 text-white'
+                  : 'bg-white/90 border-cocoa-300 hover:border-emerald-500 text-transparent'
+              } ${readOnly ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}" title="${readOnly ? 'Modo solo notificaciones' : 'Marcar completado'}">
+                <i data-lucide="check" class="w-4 h-4"></i>
+              </button>
+
+              <div class="w-11 h-11 rounded-2xl bg-white/90 flex items-center justify-center shrink-0 ${cfg.iconColor} shadow-2xs">
+                <i data-lucide="${cfg.icon}" class="w-5 h-5"></i>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/85 text-cocoa-800">
+                    ${blk.startTime} – ${blk.endTime}
+                  </span>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${cfg.badge}">
+                    ${blk.estimatedMinutes} min
+                  </span>
+                  ${blk.notifyEnabled ? `
+                    <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/80 text-amber-800">
+                      <i data-lucide="${blk.notifyMode === 'alarm' ? 'alarm-clock' : 'bell'}" class="w-3 h-3"></i>
+                      ${blk.notifyMode === 'alarm' ? 'Alarma' : 'Noti'}
+                    </span>
+                  ` : ''}
+                </div>
+
+                <h3 class="font-display font-extrabold text-base sm:text-lg ${cfg.text} ${blk.completed ? 'line-through opacity-75' : ''}">
+                  ${blk.title}
+                </h3>
+
+                ${substeps.length ? `
+                  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-cocoa-700">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/75">
+                      <i data-lucide="list-checks" class="w-3.5 h-3.5 text-cocoa-600"></i>
+                      ${doneSubs}/${substeps.length} sub-pasos (${totalSubMins} min)
+                    </span>
+                  </div>
+                ` : ''}
+              </div>
+
+              ${!readOnly ? `
+                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                  <button type="button" onclick="openEditBlockModal('${blk.id}')" class="p-2 rounded-xl bg-white/80 hover:bg-white text-cocoa-700 transition shadow-2xs" title="Editar actividad">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="deleteBlock('${blk.id}')" class="p-2 rounded-xl bg-white/80 hover:bg-rose-100 text-cocoa-600 hover:text-rose-700 transition shadow-2xs" title="Eliminar actividad">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleBlockComplete(blockId) {
+      if (isCurrentSectionReadOnly()) return;
+      const blocks = getBlocksForCurrentDay();
+      const blk = blocks.find(b => b.id === blockId);
+      if (!blk) return;
+      blk.completed = !blk.completed;
+      if (blk.completed && Array.isArray(blk.substeps)) {
+        blk.substeps.forEach(s => { s.done = true; });
+      }
+      saveState();
+      renderAgenda();
+      if (currentDetailBlockId === blockId) {
+        renderBlockDetailModalContent();
+      }
+    }
+    window.toggleBlockComplete = toggleBlockComplete;
+
+    function deleteBlock(blockId) {
+      if (isCurrentSectionReadOnly()) return;
+      const sec = getCurrentSection();
+      sec.days[window.appState.selectedDay] = getBlocksForCurrentDay().filter(b => b.id !== blockId);
+      saveState();
+      renderAgenda();
+      showToast('Bloque eliminado', 'La actividad fue quitada de este día.');
+    }
+    window.deleteBlock = deleteBlock;
+
+    // =========================================================================
+    // MODAL DE DETALLE (SOLO LECTURA + TEMPORIZADOR + CHECKMARKS DE SUBPASOS)
+    // =========================================================================
+    let currentDetailBlockId = null;
+
+    function openBlockDetailModal(blockId) {
+      currentDetailBlockId = blockId;
+      renderBlockDetailModalContent();
+      document.getElementById('detail-modal').classList.remove('hidden');
+      refreshIcons();
+    }
+    window.openBlockDetailModal = openBlockDetailModal;
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      currentDetailBlockId = null;
+    }
+    window.closeDetailModal = closeDetailModal;
+
+    function openEditBlockModalFromDetail() {
+      if (isCurrentSectionReadOnly() || !currentDetailBlockId) return;
+      const id = currentDetailBlockId;
+      closeDetailModal();
+      openEditBlockModal(id);
+    }
+    window.openEditBlockModalFromDetail = openEditBlockModalFromDetail;
+
+    function renderBlockDetailModalContent() {
+      const blk = getBlocksForCurrentDay().find(b => b.id === currentDetailBlockId);
+      if (!blk) return;
+      const cfg = PASTEL_COLORS[blk.color] || PASTEL_COLORS.sky;
+      const readOnly = isCurrentSectionReadOnly();
+
+      const header = document.getElementById('detail-modal-header');
+      header.className = `p-5 sm:p-6 border-b border-cream-300 flex items-start justify-between gap-3 ${cfg.bg}`;
+
+      const iconBox = document.getElementById('detail-icon-box');
+      iconBox.className = `w-12 h-12 rounded-2xl bg-white/90 flex items-center justify-center shadow-sm shrink-0 ${cfg.iconColor}`;
+      iconBox.innerHTML = `<i data-lucide="${cfg.icon}" class="w-6 h-6"></i>`;
+
+      document.getElementById('detail-time-badge').textContent = `${blk.startTime} - ${blk.endTime}`;
+      document.getElementById('detail-duration-badge').textContent = `${blk.estimatedMinutes} min`;
+      document.getElementById('detail-title').textContent = blk.title;
+
+      const pencilBtn = document.getElementById('detail-edit-pencil-btn');
+      if (pencilBtn) pencilBtn.classList.toggle('hidden', readOnly);
+
+      const substeps = [...(blk.substeps || [])].sort((a, b) => (a.priority || 2) - (b.priority || 2));
+      const doneCount = substeps.filter(s => s.done).length;
+      const allocatedMins = substeps.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+
+      document.getElementById('detail-time-budget-pill').textContent = `${allocatedMins} / ${blk.estimatedMinutes} min`;
+      document.getElementById('detail-substeps-counter').textContent = `${doneCount}/${substeps.length} listos`;
+
+      const subList = document.getElementById('detail-substeps-list');
+      if (!substeps.length) {
+        subList.innerHTML = `<p class="text-xs text-cocoa-500 bg-white p-3.5 rounded-2xl border border-cream-300">Este bloque no tiene sub-actividades configuradas.</p>`;
+      } else {
+        subList.innerHTML = substeps.map(sub => {
+          const prio = PRIORITY_LABELS[sub.priority || 2] || PRIORITY_LABELS[2];
+          return `
+            <div onclick="${readOnly ? '' : `toggleSubstepDone('${blk.id}', '${sub.id}')`}" class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-cream-300 shadow-2xs ${readOnly ? '' : 'cursor-pointer hover:border-amber-300'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 ${
+                  sub.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-cocoa-300 text-transparent'
+                }">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                </span>
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-bold text-cocoa-800 truncate ${sub.done ? 'line-through opacity-60' : ''}">${sub.title}</p>
+                  <span class="inline-block mt-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${prio.badge}">${prio.label}</span>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-cream-100 text-cocoa-700 shrink-0">${sub.minutes} min</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('detail-notify-summary').textContent = blk.notifyEnabled
+        ? `${blk.notifyMode === 'alarm' ? 'Alarma sonora' : 'Notificación'} · ${Number(blk.notifyOffset) === 0 ? 'Al iniciar' : `${blk.notifyOffset} min antes`}`
+        : 'Sin recordatorio programado';
+      const badge = document.getElementById('detail-notify-badge');
+      badge.textContent = blk.notifyEnabled ? 'Activo' : 'Apagado';
+      badge.className = blk.notifyEnabled
+        ? 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold shrink-0'
+        : 'px-2.5 py-1 rounded-full bg-stone-200 text-stone-700 text-[11px] font-extrabold shrink-0';
+
+      document.getElementById('detail-notes-readonly').textContent = blk.notes && blk.notes.trim()
+        ? blk.notes
+        : 'Sin notas adicionales.';
+
+      const completeBtn = document.getElementById('detail-complete-toggle');
+      completeBtn.classList.toggle('hidden', readOnly);
+      completeBtn.innerHTML = blk.completed
+        ? '<i data-lucide="rotate-ccw" class="w-5 h-5"></i><span>Marcar como Pendiente</span>'
+        : '<i data-lucide="check-circle-2" class="w-5 h-5"></i><span>Marcar Actividad Completada</span>';
+
+      syncTimerUIWithBlock(blk);
+      refreshIcons();
+    }
+
+    function toggleSubstepDone(blockId, substepId) {
+      if (isCurrentSectionReadOnly()) return;
+      const blk = getBlocksForCurrentDay().find(b => b.id === blockId);
+      if (!blk || !blk.substeps) return;
+      const sub = blk.substeps.find(s => s.id === substepId);
+      if (!sub) return;
+      sub.done = !sub.done;
+      if (blk.substeps.length > 0 && blk.substeps.every(s => s.done)) {
+        blk.completed = true;
+      }
+      saveState();
+      renderAgenda();
+      renderBlockDetailModalContent();
+    }
+    window.toggleSubstepDone = toggleSubstepDone;
+
+    function toggleCurrentDetailBlockComplete() {
+      if (!currentDetailBlockId) return;
+      toggleBlockComplete(currentDetailBlockId);
+    }
+    window.toggleCurrentDetailBlockComplete = toggleCurrentDetailBlockComplete;
+
+    // =========================================================================
+    // TEMPORIZADOR CON DIVISIÓN DE SUB-ACTIVIDADES Y CONTINUIDAD AUTOMÁTICA
+    // =========================================================================
+    let timerState = {
+      blockId: null,
+      running: false,
+      elapsedSeconds: 0,
+      lastNotifiedSubstepIndex: -1,
+      overtimeNotified: false,
+      intervalId: null
+    };
+
+    function formatSecondsMMSS(totalSec) {
+      const abs = Math.abs(Math.floor(totalSec));
+      const m = Math.floor(abs / 60);
+      const s = abs % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function toggleBlockTimer() {
+      if (!currentDetailBlockId) return;
+      ensureAudioContext();
+      if (timerState.blockId !== currentDetailBlockId) {
+        timerState = {
+          blockId: currentDetailBlockId,
+          running: true,
+          elapsedSeconds: 0,
+          lastNotifiedSubstepIndex: -1,
+          overtimeNotified: false,
+          intervalId: timerState.intervalId
+        };
+      } else {
+        timerState.running = !timerState.running;
+      }
+
+      if (timerState.running && !timerState.intervalId) {
+        timerState.intervalId = setInterval(onTimerTick, 1000);
+      } else if (!timerState.running && timerState.intervalId) {
+        clearInterval(timerState.intervalId);
+        timerState.intervalId = null;
+      }
+
+      const blk = getBlocksForCurrentDay().find(b => b.id === currentDetailBlockId);
+      if (blk) syncTimerUIWithBlock(blk);
+    }
+    window.toggleBlockTimer = toggleBlockTimer;
+
+    function resetBlockTimer() {
+      if (timerState.intervalId) {
+        clearInterval(timerState.intervalId);
+      }
+      timerState = {
+        blockId: currentDetailBlockId,
+        running: false,
+        elapsedSeconds: 0,
+        lastNotifiedSubstepIndex: -1,
+        overtimeNotified: false,
+        intervalId: null
+      };
+      document.title = 'Mi Rutina Diaria — Planificador Interactivo';
+      const blk = getBlocksForCurrentDay().find(b => b.id === currentDetailBlockId);
+      if (blk) syncTimerUIWithBlock(blk);
+    }
+    window.resetBlockTimer = resetBlockTimer;
+
+    function onTimerTick() {
+      if (!timerState.running || !timerState.blockId) return;
+      timerState.elapsedSeconds += 1;
+
+      const blk = getBlocksForCurrentDay().find(b => b.id === timerState.blockId);
+      if (!blk) return;
+
+      const totalBlockSeconds = (Number(blk.estimatedMinutes) || 1) * 60;
+      const substeps = [...(blk.substeps || [])].sort((a, b) => (a.priority || 2) - (b.priority || 2));
+
+      if (substeps.length > 0) {
+        let accum = 0;
+        let currentIdx = substeps.length - 1;
+        for (let i = 0; i < substeps.length; i++) {
+          const subSecs = (Number(substeps[i].minutes) || 1) * 60;
+          if (timerState.elapsedSeconds < accum + subSecs) {
+            currentIdx = i;
+            break;
+          }
+          accum += subSecs;
+        }
+
+        if (currentIdx > 0 && timerState.lastNotifiedSubstepIndex < currentIdx) {
+          timerState.lastNotifiedSubstepIndex = currentIdx;
+          const prevSub = substeps[currentIdx - 1];
+          const nextSub = substeps[currentIdx];
+          playSoundPreset(blk.notifySound || window.appState.defaultSound);
+          showToast(`Cambio de sub-actividad`, `Terminó "${prevSub.title}". Continúa con: "${nextSub.title}".`);
+          sendSystemNotification(`⏱️ Siguiente paso: ${nextSub.title}`, `El tiempo sigue corriendo en ${blk.title}`, 'timer-live');
+        }
+      }
+
+      if (timerState.elapsedSeconds >= totalBlockSeconds && !timerState.overtimeNotified) {
+        timerState.overtimeNotified = true;
+        playSoundPreset(blk.notifySound || window.appState.defaultSound);
+        showToast('Tiempo estimado completado', `El reloj de "${blk.title}" sigue corriendo en tiempo extra.`);
+        sendSystemNotification(`⏰ Tiempo cumplido: ${blk.title}`, 'El temporizador continúa en tiempo extra hasta que lo detengas.', 'timer-live');
+      }
+
+      const remaining = totalBlockSeconds - timerState.elapsedSeconds;
+      const timeLabel = remaining >= 0 ? formatSecondsMMSS(remaining) : `+${formatSecondsMMSS(remaining)}`;
+      document.title = `${timeLabel} · ${blk.title}`;
+
+      if (timerState.elapsedSeconds % 15 === 0) {
+        sendSystemNotification(`⏱️ ${blk.title} (${timeLabel})`, 'Temporizador activo en segundo plano', 'timer-live');
+      }
+
+      if (currentDetailBlockId === blk.id) {
+        syncTimerUIWithBlock(blk);
+      }
+    }
+
+    function syncTimerUIWithBlock(blk) {
+      const isThisBlock = timerState.blockId === blk.id;
+      const elapsed = isThisBlock ? timerState.elapsedSeconds : 0;
+      const totalSeconds = (Number(blk.estimatedMinutes) || 1) * 60;
+      const remaining = totalSeconds - elapsed;
+
+      const displayEl = document.getElementById('timer-display');
+      const overtimeBadge = document.getElementById('timer-overtime-badge');
+      const toggleBtn = document.getElementById('timer-toggle-btn');
+
+      if (remaining >= 0) {
+        displayEl.textContent = formatSecondsMMSS(remaining);
+        overtimeBadge.classList.add('hidden');
+      } else {
+        displayEl.textContent = `+${formatSecondsMMSS(remaining)}`;
+        overtimeBadge.classList.remove('hidden');
+      }
+
+      toggleBtn.innerHTML = (isThisBlock && timerState.running)
+        ? '<i data-lucide="pause" class="w-4 h-4"></i><span>Pausar</span>'
+        : '<i data-lucide="play" class="w-4 h-4"></i><span>Iniciar</span>';
+
+      const breakdownBox = document.getElementById('timer-substeps-breakdown');
+      const substeps = [...(blk.substeps || [])].sort((a, b) => (a.priority || 2) - (b.priority || 2));
+
+      if (!substeps.length) {
+        breakdownBox.classList.add('hidden');
+        return;
+      }
+
+      breakdownBox.classList.remove('hidden');
+      let accum = 0;
+      let activeIdx = substeps.length - 1;
+      let subRemaining = 0;
+
+      for (let i = 0; i < substeps.length; i++) {
+        const subSec = (Number(substeps[i].minutes) || 1) * 60;
+        if (elapsed < accum + subSec) {
+          activeIdx = i;
+          subRemaining = (accum + subSec) - elapsed;
+          break;
+        }
+        accum += subSec;
+      }
+
+      const activeSub = substeps[activeIdx];
+      document.getElementById('timer-active-substep-name').textContent = `${activeIdx + 1}. ${activeSub.title}`;
+      document.getElementById('timer-active-substep-remaining').textContent = remaining < 0
+        ? 'Tiempo extra'
+        : formatSecondsMMSS(subRemaining);
+
+      const segBar = document.getElementById('timer-segmented-bar');
+      const totalSubMins = substeps.reduce((s, x) => s + (Number(x.minutes) || 1), 0) || 1;
+      segBar.innerHTML = substeps.map((s, idx) => {
+        const widthPct = Math.max(8, Math.round(((Number(s.minutes) || 1) / totalSubMins) * 100));
+        const colorCls = idx < activeIdx
+          ? 'bg-emerald-400'
+          : (idx === activeIdx ? 'bg-amber-400 animate-pulse' : 'bg-cream-300');
+        return `<div style="width:${widthPct}%" class="h-full rounded-full ${colorCls}" title="${s.title} (${s.minutes}m)"></div>`;
+      }).join('');
+
+      const timeline = document.getElementById('timer-substeps-timeline');
+      timeline.innerHTML = substeps.map((s, idx) => `
+        <div class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-between ${
+          idx === activeIdx ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-cream-50 text-cocoa-600'
+        }">
+          <span class="truncate">${idx + 1}. ${s.title}</span>
+          <span class="ml-2 shrink-0">${s.minutes}m</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // MODAL 2: CREACIÓN Y EDICIÓN DE BLOQUES + REPARTO EXACTO DE SUB-ACTIVIDADES
+    // =========================================================================
+    let modalDraftSubsteps = [];
+
+    function renderColorPickerGrid(selectedColor) {
+      const grid = document.getElementById('color-picker-grid');
+      if (!grid) return;
+      grid.innerHTML = Object.entries(PASTEL_COLORS).map(([key, cfg]) => {
+        const active = key === selectedColor;
+        return `
+          <button type="button" onclick="selectModalBlockColor('${key}')" class="flex items-center gap-2 p-2 rounded-xl border-2 text-left transition cursor-pointer ${
+            active ? `${cfg.bg} border-cocoa-700 shadow-xs` : `${cfg.bg} border-transparent opacity-80 hover:opacity-100`
+          }">
+            <i data-lucide="${cfg.icon}" class="w-4 h-4 ${cfg.iconColor} shrink-0"></i>
+            <span class="text-[11px] font-extrabold ${cfg.text} truncate">${cfg.name.split(' ')[0]}</span>
+          </button>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function selectModalBlockColor(colorKey) {
+      document.getElementById('form-block-color').value = colorKey;
+      renderColorPickerGrid(colorKey);
+    }
+    window.selectModalBlockColor = selectModalBlockColor;
+
+    function openNewBlockModal() {
+      if (isCurrentSectionReadOnly()) return;
+      document.getElementById('edit-modal-heading').textContent = 'Nuevo Bloque de Rutina';
+      document.getElementById('form-block-id').value = '';
+      document.getElementById('form-block-title').value = '';
+      document.getElementById('form-block-start').value = '09:00';
+      document.getElementById('form-block-end').value = '09:40';
+      document.getElementById('form-block-minutes').value = 40;
+      document.getElementById('form-block-notify-mode').value = 'notification';
+      document.getElementById('form-block-notify-enabled').checked = true;
+      document.getElementById('form-block-notify-offset').value = '0';
+      document.getElementById('form-block-notify-sound').value = window.appState.defaultSound || 'chime';
+      document.getElementById('form-block-notify-end').checked = false;
+      document.getElementById('form-block-notes').value = '';
+      document.getElementById('multi-create-options').classList.remove('hidden');
+      document.getElementById('btn-save-and-add-another').classList.remove('hidden');
+
+      modalDraftSubsteps = [];
+      selectModalBlockColor('sky');
+      renderModalDraftSubsteps();
+      document.getElementById('edit-block-modal').classList.remove('hidden');
+    }
+    window.openNewBlockModal = openNewBlockModal;
+
+    function openEditBlockModal(blockId) {
+      if (isCurrentSectionReadOnly()) return;
+      const blk = getBlocksForCurrentDay().find(b => b.id === blockId);
+      if (!blk) return;
+
+      document.getElementById('edit-modal-heading').textContent = 'Editar Bloque de Rutina';
+      document.getElementById('form-block-id').value = blk.id;
+      document.getElementById('form-block-title').value = blk.title;
+      document.getElementById('form-block-start').value = blk.startTime;
+      document.getElementById('form-block-end').value = blk.endTime;
+      document.getElementById('form-block-minutes').value = blk.estimatedMinutes;
+      document.getElementById('form-block-notify-mode').value = blk.notifyMode || 'notification';
+      document.getElementById('form-block-notify-enabled').checked = !!blk.notifyEnabled;
+      document.getElementById('form-block-notify-offset').value = String(blk.notifyOffset || 0);
+      document.getElementById('form-block-notify-sound').value = blk.notifySound || 'chime';
+      document.getElementById('form-block-notify-end').checked = !!blk.notifyEnd;
+      document.getElementById('form-block-notes').value = blk.notes || '';
+      document.getElementById('multi-create-options').classList.add('hidden');
+      document.getElementById('btn-save-and-add-another').classList.add('hidden');
+
+      modalDraftSubsteps = JSON.parse(JSON.stringify(blk.substeps || []));
+      selectModalBlockColor(blk.color || 'sky');
+      renderModalDraftSubsteps();
+      document.getElementById('edit-block-modal').classList.remove('hidden');
+    }
+    window.openEditBlockModal = openEditBlockModal;
+
+    function closeEditBlockModal() {
+      document.getElementById('edit-block-modal').classList.add('hidden');
+    }
+    window.closeEditBlockModal = closeEditBlockModal;
+
+    function onModalEstimatedMinutesChange() {
+      renderModalDraftSubsteps();
+    }
+    window.onModalEstimatedMinutesChange = onModalEstimatedMinutesChange;
+
+    function renderModalDraftSubsteps() {
+      const budget = Number(document.getElementById('form-block-minutes').value) || 0;
+      const used = modalDraftSubsteps.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
+      const remaining = budget - used;
+
+      const pill = document.getElementById('modal-budget-pill');
+      pill.textContent = `${used} / ${budget} min (${remaining >= 0 ? `restan ${remaining}m` : `excede ${Math.abs(remaining)}m`})`;
+      pill.className = remaining < 0
+        ? 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800'
+        : 'text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900';
+
+      modalDraftSubsteps.sort((a, b) => (a.priority || 2) - (b.priority || 2));
+
+      const container = document.getElementById('modal-substeps-list');
+      if (!modalDraftSubsteps.length) {
+        container.innerHTML = `<p class="text-[11px] text-cocoa-400 italic">Sin sub-actividades aún. Reparte tus ${budget} min abajo.</p>`;
+        return;
+      }
+
+      container.innerHTML = modalDraftSubsteps.map((sub, idx) => {
+        const prio = PRIORITY_LABELS[sub.priority || 2] || PRIORITY_LABELS[2];
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cream-50 border border-cream-200 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold border ${prio.badge}">${prio.label.split(' ')[0]}</span>
+              <span class="font-bold text-cocoa-800 truncate">${sub.title}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="font-extrabold text-cocoa-700">${sub.minutes}m</span>
+              <button type="button" onclick="removeModalDraftSubstep(${idx})" class="p-1 text-rose-600 hover:bg-rose-100 rounded-lg">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function addModalInitialSubstep() {
+      const titleInput = document.getElementById('modal-substep-title');
+      const minInput = document.getElementById('modal-substep-minutes');
+      const prioSelect = document.getElementById('modal-substep-priority');
+
+      const title = titleInput.value.trim();
+      const mins = Math.max(1, Number(minInput.value) || 0);
+      const priority = Number(prioSelect.value) || 2;
+      const budget = Number(document.getElementById('form-block-minutes').value) || 0;
+      const used = modalDraftSubsteps.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
+
+      if (!title) {
+        showToast('Falta el nombre', 'Escribe un nombre para la sub-actividad.');
+        return;
+      }
+      if (used + mins > budget) {
+        showToast('Tiempo excedido', `Solo te quedan ${Math.max(0, budget - used)} min disponibles de los ${budget} min estimados.`);
+        return;
+      }
+
+      modalDraftSubsteps.push({
+        id: 'sub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        title,
+        minutes: mins,
+        priority,
+        done: false
+      });
+
+      titleInput.value = '';
+      const newRemaining = Math.max(1, budget - (used + mins));
+      minInput.value = Math.min(15, newRemaining);
+      renderModalDraftSubsteps();
+    }
+    window.addModalInitialSubstep = addModalInitialSubstep;
+
+    function removeModalDraftSubstep(index) {
+      modalDraftSubsteps.splice(index, 1);
+      renderModalDraftSubsteps();
+    }
+    window.removeModalDraftSubstep = removeModalDraftSubstep;
+
+    function saveBlockForm(event, keepOpen = false) {
+      if (event) event.preventDefault();
+      if (isCurrentSectionReadOnly()) return;
+
+      const id = document.getElementById('form-block-id').value;
+      const title = document.getElementById('form-block-title').value.trim();
+      const startTime = document.getElementById('form-block-start').value;
+      const endTime = document.getElementById('form-block-end').value;
+      const estimatedMinutes = Math.max(1, Number(document.getElementById('form-block-minutes').value) || 30);
+      const color = document.getElementById('form-block-color').value || 'sky';
+      const notifyMode = document.getElementById('form-block-notify-mode').value || 'notification';
+      const notifyEnabled = document.getElementById('form-block-notify-enabled').checked;
+      const notifyOffset = Number(document.getElementById('form-block-notify-offset').value) || 0;
+      const notifySound = document.getElementById('form-block-notify-sound').value || 'chime';
+      const notifyEnd = document.getElementById('form-block-notify-end').checked;
+      const notes = document.getElementById('form-block-notes').value;
+
+      if (!title) return;
+
+      const usedSubMins = modalDraftSubsteps.reduce((acc, s) => acc + (Number(s.minutes) || 0), 0);
+      if (usedSubMins > estimatedMinutes) {
+        showToast('Ajusta los minutos', 'La suma de sub-actividades supera el tiempo estimado del bloque.');
+        return;
+      }
+
+      const sec = getCurrentSection();
+
+      if (id) {
+        const blocks = getBlocksForCurrentDay();
+        const existing = blocks.find(b => b.id === id);
+        if (existing) {
+          Object.assign(existing, {
+            title, startTime, endTime, estimatedMinutes, color,
+            notifyMode, notifyEnabled, notifyOffset, notifySound, notifyEnd, notes,
+            substeps: JSON.parse(JSON.stringify(modalDraftSubsteps))
+          });
+        }
+        saveState();
+        renderAgenda();
+        closeEditBlockModal();
+        showToast('Bloque actualizado', `"${title}" se guardó correctamente.`);
+      } else {
+        const applyAllDays = document.getElementById('form-apply-all-days').checked;
+        const targetDays = applyAllDays ? DAYS_OF_WEEK : [window.appState.selectedDay];
+
+        targetDays.forEach(d => {
+          if (!sec.days[d]) sec.days[d] = [];
+          sec.days[d].push({
+            id: 'blk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            title,
+            startTime,
+            endTime,
+            estimatedMinutes,
+            color,
+            completed: false,
+            notifyMode,
+            notifyEnabled,
+            notifyOffset,
+            notifySound,
+            notifyEnd,
+            notes,
+            substeps: JSON.parse(JSON.stringify(modalDraftSubsteps))
+          });
+          sec.days[d].sort((a, b) => a.startTime.localeCompare(b.startTime));
+        });
+
+        saveState();
+        renderAgenda();
+        if (keepOpen) {
+          document.getElementById('form-block-title').value = '';
+          modalDraftSubsteps = [];
+          renderModalDraftSubsteps();
+          showToast('Bloque agregado', 'Listo para agregar el siguiente.');
+        } else {
+          closeEditBlockModal();
+          showToast('Bloque creado', `"${title}" agregado a tu rutina.`);
+        }
+      }
+    }
+    window.saveBlockForm = saveBlockForm;
+
+    // =========================================================================
+    // MODAL 3: CREAR / EDITAR / ELIMINAR SECCIONES DE RUTINA
+    // =========================================================================
+    function openSectionModal(mode) {
+      const modal = document.getElementById('section-modal');
+      const titleEl = document.getElementById('section-modal-title');
+      const modeInput = document.getElementById('section-form-mode');
+      const nameInput = document.getElementById('section-form-name');
+      const templateBox = document.getElementById('section-template-box');
+      const deleteBtn = document.getElementById('btn-delete-section');
+
+      modeInput.value = mode;
+      if (mode === 'edit') {
+        const sec = getCurrentSection();
+        titleEl.textContent = 'Gestionar Rutina';
+        nameInput.value = sec.name;
+        templateBox.classList.add('hidden');
+        deleteBtn.classList.toggle('hidden', window.appState.sections.length <= 1);
+      } else {
+        titleEl.textContent = 'Crear Nueva Rutina';
+        nameInput.value = '';
+        templateBox.classList.remove('hidden');
+        deleteBtn.classList.add('hidden');
+      }
+      modal.classList.remove('hidden');
+    }
+    window.openSectionModal = openSectionModal;
+
+    function closeSectionModal() {
+      document.getElementById('section-modal').classList.add('hidden');
+    }
+    window.closeSectionModal = closeSectionModal;
+
+    function saveSectionForm(event) {
+      event.preventDefault();
+      const mode = document.getElementById('section-form-mode').value;
+      const name = document.getElementById('section-form-name').value.trim();
+      if (!name) return;
+
+      if (mode === 'edit') {
+        const sec = getCurrentSection();
+        sec.name = name;
+        saveState();
+        renderAgenda();
+        closeSectionModal();
+        showToast('Rutina renombrada', `Ahora se llama "${name}".`);
+      } else {
+        const tpl = document.getElementById('section-form-template').value;
+        let daysObj;
+        if (tpl === 'clone') {
+          daysObj = JSON.parse(JSON.stringify(getCurrentSection().days));
+          DAYS_OF_WEEK.forEach(d => {
+            (daysObj[d] || []).forEach(b => {
+              b.id = 'blk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+              b.completed = false;
+              (b.substeps || []).forEach(s => { s.done = false; });
+            });
+          });
+        } else if (tpl === 'default') {
+          daysObj = buildDefaultDaysObject();
+        } else {
+          daysObj = buildEmptyDaysObject();
+        }
+
+        const newCode = typeof window.generateRoutineShareCode === 'function'
+          ? window.generateRoutineShareCode()
+          : 'RUT-' + Math.floor(1000 + Math.random() * 9000);
+
+        const newSec = {
+          id: 'sec-' + Date.now(),
+          name,
+          icon: 'folder-heart',
+          shareCode: newCode,
+          accessMode: 'editor',
+          days: daysObj
+        };
+
+        window.appState.sections.push(newSec);
+        window.appState.selectedSectionId = newSec.id;
+        saveState();
+        if (typeof window.syncAllSectionsSubscriptions === 'function') {
+          window.syncAllSectionsSubscriptions();
+        }
+        renderAgenda();
+        closeSectionModal();
+        showToast(
+          'Nueva rutina creada',
+          window.appState.userEmail
+            ? `Sincronizada automáticamente con ${window.appState.userEmail}.`
+            : 'Vincula tu correo para sincronizarla en tus otros dispositivos.'
+        );
+      }
+    }
+    window.saveSectionForm = saveSectionForm;
+
+    function deleteCurrentSection() {
+      if (window.appState.sections.length <= 1) return;
+      const currentId = window.appState.selectedSectionId;
+      window.appState.sections = window.appState.sections.filter(s => s.id !== currentId);
+      window.appState.selectedSectionId = window.appState.sections[0].id;
+      saveStateLocalOnly();
+      renderAgenda();
+      closeSectionModal();
+      showToast('Rutina eliminada', 'Se quitó la rutina de tu lista.');
+    }
+    window.deleteCurrentSection = deleteCurrentSection;
+
+    // =========================================================================
+    // MODAL 6: VINCULAR POR CORREO ELECTRÓNICO Y COMPARTIR RUTINA
+    // =========================================================================
+    function renderSyncModalState() {
+      const sec = getCurrentSection();
+      if (!sec.shareCode && typeof window.generateRoutineShareCode === 'function') {
+        sec.shareCode = window.generateRoutineShareCode();
+        saveStateLocalOnly();
+      }
+      document.getElementById('sync-modal-routine-name').textContent = sec.name;
+      document.getElementById('sync-share-target-routine').textContent = `"${sec.name}"`;
+
+      const userEmailInput = document.getElementById('sync-user-email-input');
+      const caption = document.getElementById('sync-linked-email-caption');
+      const captionText = document.getElementById('sync-linked-email-text');
+
+      if (window.appState.userEmail) {
+        userEmailInput.value = window.appState.userEmail;
+        caption.classList.remove('hidden');
+        captionText.textContent = window.appState.userEmail;
+      } else {
+        userEmailInput.value = '';
+        caption.classList.add('hidden');
+      }
+
+      const recipientsList = document.getElementById('sync-shared-recipients-list');
+      const shared = Array.isArray(sec.sharedWith) ? sec.sharedWith : [];
+      if (recipientsList) {
+        recipientsList.innerHTML = shared.length
+          ? shared.map(r => `
+              <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white border border-sky-200 text-[11px]">
+                <span class="font-bold text-sky-950 truncate">${r.email}</span>
+                <span class="px-2 py-0.5 rounded-full font-extrabold ${r.role === 'notify' ? 'bg-sky-100 text-sky-900' : 'bg-amber-100 text-amber-900'}">
+                  ${r.role === 'notify' ? 'Solo Notis' : 'Editor'}
+                </span>
+              </div>
+            `).join('')
+          : '';
+      }
+      refreshIcons();
+    }
+    window.renderSyncModalState = renderSyncModalState;
+
+    function openSyncModal() {
+      document.getElementById('sync-share-email-input').value = '';
+      renderSyncModalState();
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+    window.openSyncModal = openSyncModal;
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+    window.closeSyncModal = closeSyncModal;
+
+    async function saveUserEmailAndSync(event) {
+      if (event) event.preventDefault();
+      const email = document.getElementById('sync-user-email-input').value;
+      if (typeof window.linkAccountByEmail === 'function') {
+        await window.linkAccountByEmail(email);
+      }
+    }
+    window.saveUserEmailAndSync = saveUserEmailAndSync;
+
+    async function shareRoutineWithRecipientEmail(event) {
+      if (event) event.preventDefault();
+      const recipientEmail = document.getElementById('sync-share-email-input').value;
+      const role = document.getElementById('sync-share-role-select').value;
+      if (typeof window.shareCurrentRoutineWithEmail === 'function') {
+        const ok = await window.shareCurrentRoutineWithEmail(recipientEmail, role);
+        if (ok) {
+          document.getElementById('sync-share-email-input').value = '';
+        }
+      }
+    }
+    window.shareRoutineWithRecipientEmail = shareRoutineWithRecipientEmail;
+
+    async function handleSyncModalDone() {
+      const typedUserEmail = document.getElementById('sync-user-email-input').value.trim();
+      if (typedUserEmail && typedUserEmail.toLowerCase() !== (window.appState.userEmail || '').toLowerCase()) {
+        if (typeof window.linkAccountByEmail === 'function') {
+          await window.linkAccountByEmail(typedUserEmail);
+        }
+      }
+      const typedShareEmail = document.getElementById('sync-share-email-input').value.trim();
+      if (typedShareEmail && typeof window.shareCurrentRoutineWithEmail === 'function') {
+        const role = document.getElementById('sync-share-role-select').value;
+        await window.shareCurrentRoutineWithEmail(typedShareEmail, role);
+      }
+      closeSyncModal();
+    }
+    window.handleSyncModalDone = handleSyncModalDone;
+
+    // =========================================================================
+    // RELOJ EN VIVO Y VERIFICACIÓN DE NOTIFICACIONES / TAREAS INCOMPLETAS
+    // =========================================================================
+    const triggeredAlertKeys = new Set();
+
+    function checkScheduledAlertsAndIncompleteTasks() {
+      const now = new Date();
+      const clockEl = document.getElementById('header-clock');
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      const todayName = getTodaySpanishName();
+      const nowTotalMins = now.getHours() * 60 + now.getMinutes();
+      const dateKey = now.toISOString().slice(0, 10);
+
+      (window.appState.sections || []).forEach(sec => {
+        const blocks = (sec.days && sec.days[todayName]) || [];
+        blocks.forEach(blk => {
+          if (!blk.startTime || !blk.endTime) return;
+          const [sh, sm] = blk.startTime.split(':').map(Number);
+          const [eh, em] = blk.endTime.split(':').map(Number);
+          const startMins = sh * 60 + sm;
+          const endMins = eh * 60 + em;
+
+          if (blk.notifyEnabled && !blk.completed) {
+            const triggerStart = startMins - (Number(blk.notifyOffset) || 0);
+            const startKey = `${dateKey}-${sec.id}-${blk.id}-start`;
+            if (nowTotalMins === triggerStart && !triggeredAlertKeys.has(startKey)) {
+              triggeredAlertKeys.add(startKey);
+              triggerActivityAlert(
+                `¡Hora de iniciar: ${blk.title}!`,
+                `${sec.name} · ${blk.startTime} – ${blk.endTime}`,
+                blk.id,
+                blk.notifyMode || 'notification',
+                blk.notifySound || window.appState.defaultSound
+              );
+            }
+          }
+
+          const endKey = `${dateKey}-${sec.id}-${blk.id}-incomplete`;
+          if (nowTotalMins === endMins && !blk.completed && !triggeredAlertKeys.has(endKey)) {
+            triggeredAlertKeys.add(endKey);
+            const pendingSubs = (blk.substeps || []).filter(s => !s.done).length;
+            triggerActivityAlert(
+              `⚠️ Actividad incompleta: ${blk.title}`,
+              pendingSubs > 0
+                ? `Finalizó su horario (${blk.endTime}) y quedaron ${pendingSubs} sub-pasos sin marcar.`
+                : `Finalizó su horario (${blk.endTime}) y aún no la marcas como completada.`,
+              blk.id,
+              'notification',
+              blk.notifySound || window.appState.defaultSound
+            );
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN
+    // =========================================================================
+    setupSlideToDismiss();
+    renderCoverColorGuide();
+    if (window.appState.currentView === 'agenda') {
+      switchView('agenda');
+    } else {
+      switchView('cover');
+    }
+    checkScheduledAlertsAndIncompleteTasks();
+    setInterval(checkScheduledAlertsAndIncompleteTasks, 5000);
+  </script>
+</body>
+</html>
